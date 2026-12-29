@@ -37,7 +37,7 @@ The contours `e1`, `e2` (inclined frames), `b0`, `b1`, .. and `s1`, `s2`, .. (ba
 The drawings are not part of this repository, because their copyright is not clarified. The scripts also run without them, the plots then have a white background. To see the drawing behind the contours, put your own copy into this folder:
 
 - `LeO_C-301-SNCASE-autogires_3v.png` (1419 x 1041 pixels): 3-view drawing of the LeO C.301 by Dr Dan Saranga, available at [the-blueprints.com](https://www.the-blueprints.com/blueprints/helicopters/helicopters-h-m/70469/view/leo-sncase_c-301_autogires/). `LeoCntr.py` makes `LeO_C301_ref.png` from it
-- `Corben_Super_Ace.jpg` (1626 x 1126 pixels): drawing of the Corben Super Ace by Bud Atkinson, available at [outerzone.co.uk](https://outerzone.co.uk/plan_details.asp?ID=849)
+- `Corben_Super_Ace.jpg` (1626 x 1126 pixels): drawing of the Corben Super Ace by Bud Atkinson from *American Modeler*, June 1967, available at [outerzone.co.uk](https://outerzone.co.uk/plan_details.asp?ID=849)
 
 If a downloaded drawing has another size or format, use graphics software to generate a picture with the file name and the size given above. The contours only lie on the drawing if its scale and position in the picture are right as well, so crop and scale it until they match in the plot.
 
