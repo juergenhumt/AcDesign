@@ -1,0 +1,58 @@
+# LeO C.301, contours traced over LeO_C301_ref.png (LeoCntr.py). About 104 pixels per meter
+dfCntr;zu;602.00,227.00,72.322,dmy; 0.0, 0.0, 35.01, 0.0, 37.314, r,cr; 0.0, 0.0, 56.89, 0.0, 30.644, r,cr; 0.0,0.0, 44.55, 0.0, ln; 0.0, 0.0, 47.102, 0.293,d,ln; 0.0, 0.0, 23.347, -72.814,d,ln; 0.0, 0.0, 53.009, -1.081,d,ln; 0.0, 0.0, 25.347, 70.0,d,ln; 0.0, 0.0, 10.329, 0.0,d,ln; 0.0, 0.0, 6.531, -40.009,d,ln; 0.0, 0.0, 0.001, -40.767,d,ln; 0.0, 0.0, 131.18, 0.0, 10.758, l,cr; 0.0, 0.0, 47.93, 0.0, 82.422, l,cr; 0.0, 0.0, 2.030, -9.621,d,ln; 0.0, 0.0, 275.736, -9.443,d,ln;
+dfCntr;zl;606.00,160.97,-61.924,dmy; 0.0, 0.0, 37.58, 0.0, 45.384, l,cr; 0.0, 0.0, 230.47, 0.0, 12.701, l,cr; 0.0, 0.0, 2130.17, 0.0, 6.785, l,cr; 0.0,0.0, 256.59, 0.0, ln;
+dfCntr;y;602.00,685.01,63.064,dmy; 0.0, 0.0, 34.59, 0.0, 34.418, r,cr; 0.0, 0.0, 106.35, 0.0, 23.837, r,cr; 0.0, 0.0, 498.87, 0.0, 1.507, r,cr; 0.0, 0.0, 1427.17, 0.0, 12.937, r,cr; 0.0,0.0, 185.12, 0.0, ln;
+dfCntr;yc;600.0,657.92,0.256,dmy; 0.0,0.0, 600.0, 0.0, ln;
+# e1: circular frame right behind the engine, in the plane through the front ends of zu and zl. Its diameter is the distance of these ends. Half circle,
+# folded into the side view around its inclined diameter. It starts at the front end of zu, the inclination in degrees (top forward) and the radius are fixed
+dfCntr;e1;zu,0,3.467,dmy; 0.0, 0.0, 33.076, 0.0, 180.0, r,cr;
+# e2: inclined frame at the sternpost, from the end of zu to the end of zl, folded into the side view like e1. Small circle at the top (radius =
+# half-breadth at the end of y), straight side, straight bottom. It starts at the end of zu (segment 14), the other values are fixed
+dfCntr;e2;zu,14,10.817,dmy; 0.0, 0.0, 4.05, 0.0, 90.0, r,cr; 0.0,0.0, 59.816, 0.0, ln; 0.0, 0.0, 4.05, 190.817,d,ln;
+# b0, b1, b2: battens on the turtle deck in the top view, from frame 8 to the strip in front of the tailplane (x= 1068). b0 lies on the center line,
+# b1 and b2 also exist on the other side. Straight lines with fixed start point, length and angle. b1 lies 20 mm (real size) further outside than drawn, b2 starts and ends
+# halfway between b1 and s1. Their height comes from the frames (LeoBattens.py)
+dfCntr;b0;905.00,659.28,0.256,dmy; 0.0, 0.0, 163.002, 0.256,d,ln;
+dfCntr;b1;905.00,645.99,1.715,dmy; 0.0, 0.0, 163.073, 1.715,d,ln;
+dfCntr;b2;905.00,634.29,4.191,dmy; 0.0, 0.0, 163.437, 4.191,d,ln;
+# s1 to s7: battens on the side in the side view, from frame 5 to e2, both sides of the fuselage. s6 and s7 only start behind the rear cockpit in the
+# drawing, s1 and s2 end at the tailplane (x= 1062), the rest is assumed. The batten s8 at the lower corner comes from LeoBattens.py
+dfCntr;s1;794.00,228.06,-1.009,dmy; 0.0, 0.0, 111.017, -1.009,d,ln; 0.0, 0.0, 0.001, -3.120,d,ln; 0.0, 0.0, 1822.86, 0.0, 4.960, r,cr; 0.0, 0.0, 965.62, 0.0, 7.503, l,cr;
+dfCntr;s2;794.00,211.05,0.690,dmy; 0.0, 0.0, 3082.79, 0.0, 4.985, r,cr; 0.0, 0.0, 5169.56, 0.0, 1.399, l,cr;
+dfCntr;s3;794.00,195.96,-1.091,dmy; 0.0, 0.0, 394.071, -1.091,d,ln;
+dfCntr;s4;794.00,179.72,-0.456,dmy; 0.0, 0.0, 394.012, -0.456,d,ln;
+dfCntr;s5;794.00,166.50,-0.500,dmy; 0.0, 0.0, 14480.76, 0.0, 1.559, l,cr;
+dfCntr;s6;794.00,151.84,-0.400,dmy; 0.0, 0.0, 3120.97, 0.0, 2.038, l,cr; 0.0, 0.0, 283.116, 1.638,d,ln;
+dfCntr;s7;794.00,139.95,-0.900,dmy; 0.0, 0.0, 1954.68, 0.0, 3.254, l,cr; 0.0, 0.0, 26057.33, 0.0, 0.623, l,cr;
+# Frames, numbered from the front to the rear, one station each. They describe the outside of the covering: from frame 5 on and for e2 the scripts make
+# the frames smaller by the height of the battens (LeoBattens.py). Apart from 1, 4, 5 and 7 use them only near their station: the radii are fitted to the
+# proportions there, elsewhere the top is not horizontal
+No; Y, Z, (X1..n); h, b; scf; r, 0; Y, Z, type, scaling of r; ...; -1
+# frame 1: section A of the drawing, behind the engine. The first and the last circle have their centers on the center line
+1; 0, 0, 634; 300, 262.897; 1.0; 124.882, 0; 0.000, 175.118, fc, y; 216.477, 0; -1, 0, tcrrr, y; 142.670, 0; -11.604, 133.529, fc, y; 102.151, 0; -1, 0, tcrrr, y; 361.342, 0; 0.000, 361.341, fc, z; -1
+# frame 2: right in front of the front windshield. Not in the drawing, shape of section C assumed
+2; 0, 0, 687; 300, 266.819; 1.0; 88.628, 0; -1, 0, tcrrr, y; 269.670, 0; -133.948, 89.577, fc, y; 187.357, 0; -1, 0, tcrrr, y; 50.817, 0; 71.694, 55.495, fc, y; 602.543, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 3: at the front edge of the front cockpit. Not in the drawing, shape of section C assumed
+3; 0, 0, 734; 300, 266.743; 1.0; 88.586, 0; -1, 0, tcrrr, y; 269.698, 0; -134.017, 89.590, fc, y; 187.405, 0; -1, 0, tcrrr, y; 50.802, 0; 71.670, 55.479, fc, y; 602.218, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 4: front end of the front cockpit, section B of the drawing (x= 765). The first line (ls) only closes the frame across the opening at the height of the sill, delete it in FreeCAD. The box on the side (x= 677 to 797) is left out, the skin behind it is interpolated
+4; 0, 0, 744; 300, 320.791; 1.0; 0.000, 0; 97.876, 300.000, ls, n; 313.471, 0; -1, 0, tcrrr, y; 218.071, 0; -57.675, 131.338, fc, y; 58.095, 0; -1, 0, tcrrr, y; 385.404, 0; 0.000, 385.402, fc, z; -1
+# frame 5: rear end of the front cockpit, shape of the skin (loft from frame 3 to 6) below the cockpit edge. Closed by a line like frame 4
+5; 0, 0, 794; 300, 317.034; 1.0; 0.000, 0; 102.630, 300.000, ls, n; 318.321, 0; -1, 0, tcrrr, y; 329.267, 0; -168.547, 113.243, fc, y; 231.256, 0; -1, 0, tcrrr, y; 63.007, 0; 82.060, 68.622, fc, y; 683.122, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 6: right in front of the rear windshield. Not in the drawing, shape of section C assumed
+6; 0, 0, 813; 300, 255.991; 1.0; 82.625, 0; -1, 0, tcrrr, y; 272.197, 0; -142.406, 92.243, fc, y; 194.172, 0; -1, 0, tcrrr, y; 49.095, 0; 67.981, 53.666, fc, y; 556.892, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 7: rear cockpit, shape of the skin (loft from frame 6 to 8) below the cockpit edge. Closed by a line like frame 4
+7; 0, 0, 865; 300, 297.581; 1.0; 0.000, 0; 94.465, 300.000, ls, n; 332.742, 0; -1, 0, tcrrr, y; 330.856, 0; -180.483, 115.963, fc, y; 251.116, 0; -1, 0, tcrrr, y; 56.222, 0; 79.533, 61.649, fc, y; 636.143, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 8: right behind the rear cockpit. Not in the drawing, shape of section C assumed
+8; 0, 0, 905; 300, 237.567; 1.0; 72.901, 0; -1, 0, tcrrr, y; 278.263, 0; -158.407, 96.405, fc, y; 206.895, 0; -1, 0, tcrrr, y; 46.245, 0; 61.656, 50.609, fc, y; 483.926, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 9: section C of the drawing. Top arc, side arc down to the center line, connecting arc, corner circle, bottom arc
+9; 0, 0, 951; 300, 227.037; 1.0; 67.608, 0; -1, 0, tcrrr, y; 282.933, 0; -168.666, 98.538, fc, y; 214.875, 0; -1, 0, tcrrr, y; 44.618, 0; 58.074, 48.865, fc, y; 443.795, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 10: interpolated between frames 9 and 12
+10; 0, 0, 996; 300, 206.499; 1.0; 65.617, 0; -1, 0, tcrrr, y; 219.923, 0; -119.246, 136.450, fc, y; 342.687, 0; -1, 0, tcrrr, y; 41.040, 0; 54.370, 43.121, fc, y; 752.040, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 11: interpolated between frames 9 and 12
+11; 0, 0, 1040; 300, 178.240; 1.0; 55.825, 0; -1, 0, tcrrr, y; 166.728, 0; -81.958, 169.460, fc, y; 530.724, 0; -1, 0, tcrrr, y; 33.021, 0; 49.682, 33.688, fc, y; 1883.371, 0; 0.0, 0.0, tcrrr, y; -1
+# frame 12: shape of section D, fitted to the proportions at this station
+12; 0, 0, 1085; 300, 142.586; 1.0; 40.439, 0; -1, 0, tcrrr, y; 135.587, 0; -68.529, 193.553, fc, y; 847.443, 0; -1, 0, tcrrr, y; 22.615, 0; 43.367, 22.615, fc, y; 0, 0; 0.0, 0.0, ls, n; -1
+# frame 13: section D of the drawing with the width of the top view. The gap at the tailplane is interpolated
+13; 0, 0, 1118; 300, 110.576; 1.0; 25.570, 0; -1, 0, tcrrr, y; 140.595, 0; -89.582, 202.279, fc, y; 1036.708, 0; -1, 0, tcrrr, y; 18.800, 0; 31.944, 18.800, fc, y; 0, 0; 0.0, 0.0, ls, n; -1
+# frame 14: shape of section D, fitted to the proportions at this station
+14; 0, 0, 1150; 300, 73.150; 1.0; 13.029, 0; -1, 0, tcrrr, y; 166.581, 0; -133.734, 211.516, fc, y; 1454.928, 0; -1, 0, tcrrr, y; 13.553, 0; 19.545, 13.553, fc, y; 0, 0; 0.0, 0.0, ls, n; -1

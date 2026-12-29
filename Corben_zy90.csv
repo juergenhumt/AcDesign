@@ -1,0 +1,22 @@
+# 1;  2,   3;  4,  5;  6;7   ,8; 9 ,10; 7,     8;  9, 10;7,8;9,10;7,8;9,10;11
+;     ;     ;     ;        1;     1;      2;        2;    3;        3;       4;        4;     5;      5;        6;         6;    7;       7;
+dfCntr;zu;99,343,11,dmy;0.0, 0.0, 44.0, 0.0, 49, l,cr;0.0, 0.0, 30.0, 0.0, 30.0, l,cr;0.0,0.0, 32.0, 0.0, ln; 0.0, 0.0, 18.0, 0.0,89.7, r,cr; 0.0,0.0, 205.0, 0.0,ln; 0.0, 0.0, 0.001, 293,d,ln;0.0, 0.0,8.0, 0,29, l,cr;0.0, 0.0, 38.0, 0,37, l,cr; 0.0,0.0, 272.0, 0.0,ln; 0.0,0.0, 25.0, 288.0,d,ln; 0.0, 0.0, 72.0, 0, 79, l,cr; 0.0, 0.0, 72.0, 0, 55, l,cr; 0.0,0.0,0.01,58.0,False,ln;  0.0, 0.0, 310.0, 347.0,d,ln;  0.0, 0.0, 0.001, 358.0,d,ln; 0.0, 0.0, 110.0, 0, 87, l,cr; 0.0, 0.0, 94.0, 0, 86, r,cr;
+dfCntr;zl;102,268,336,dmy;0.0, 0.0, 818.0, 0.0, 15.9, l,cr; 0.0,0.0,2.0,90.0,d,ln;  0.0,0.0,0.001,346.0,d,ln; 0.0, 0.0, 880.0, 0.0, 21.7, l,cr; 0.0, 0.0, 33.0, 0.0, 35, l,cr; 0.0,0.0,634,5.0,d,ln;
+dfCntr;y;102,555.8,90,dmy; 0.0,0.0, 0.0, 38.2, ln; 0.0,0.0, 0.001, 15.6,d, ln;0.0, 0.0, 940.0, 0.0, 15.4, r,cr;0.0,0.0, 350.0, 0.0, ln; 0.0, 0.0, 2400.0, 0.0, 7.3, r,cr; 0.0, 0.0, 7300.0, 0.0, 1.12, r,cr; 0.0,0.0, 143.0, 0.0,ln;
+dfCntr;yc;102,555.8,0.43,dmy; 0.0,0.0, 1200.0, 0.0, ln;
+dfCntr;z1;zu,12,355,dmy; 0.0,0.0, 370.0, 0.0, ln;
+dfCntr;z2;340.0,322.9,0.45,dmy; 0.0,0.0, 870.0, 0.0, ln;
+dfCntr;z4;795.0,424.46,-12.025,dmy; 0.0,0.0, 306.3, 0.0, ln; 0.0, 0.0, 82.62, 0.0, 69.7, l,cr;
+dfCntr;z6;101.52,343.57,14.367,dmy; 0.0,0.0, 1154.8, 0.0, 13.967, r,cr; 0.0,0.0, 283.0, 0.0, ln;
+# behind Y, Z more values may follow, which are the x coordinates of the frames of that shape. So not enter x values in the segments, 
+# segments only have y,z values. The character at the end of a segement (before the semicolon) indicates whether the r value is scaled 
+# and if so which direction is to be used # 9000, 0; -1, 0, tcrrr,n; 0.0, 0.0, fc,n; -1
+# straight line: 0, 0; Y, Z, ls,n     arc: r, 0; Y, Z, tcrrr,n (r= 0: ends vertically)     Y, Z is the end point (corner), 
+# behind a line followed by an fc circle it is the point where the line touches the circle
+No; Y,  Z,               (X1..n); h,  b; scf;         r,  alfa   ;Y,  Z;      r,   alfa;   Y, Z;          r, alfa;  Y,     Z;           r, alfa; Y,  Z;        r, alfa;  Y, Z;  r, alfa;  Y, Z;  r, alfa;  Y, Z;   # max width
+1;  0, 0, 795, 915, 1035; 300, 200; 1.0; 43.0, 0; 0, 257.0, fc,y; 0, 0; 43.0, 224.4, ls,n; y,y; z,z1, swz1; 0, 0; 100.0, 157.0, tcrrr, n; y,y; z,z2, swz2; 0, 0; 100.0, 0.0, ls,n; 0, 0; 0.0, 0.0, ls,n; -1
+2;  0, 0, 350, 437, 523, 610; 300, 200; 1.0; 0, 0; 43.5, 300.0, ls,n; 0, 0; 43.5, 250.2, ls,n; y,y; z,z6, swz6; 0, 0; 100.0, 156.5, tcrrr, n; y,y; z,z2, swz2; 0, 0; 100.0, 0.0, ls,n; 0, 0; 0.0, 0.0, ls,n; -1
+3;  0, 0, 150; 300, 200; 1.0; 0, 0; 43.7, 300.0, ls,n; 0, 0; 43.7, 241.8, ls,n; y,y; z,z6, swz6; 0, 0; 100.0, 121.1, tcrrr, n; 0, 0; 100.0, 24.7, ls,n; 0, 0; 72.3, 10.4, ls,n; 214.4, 0; 0.0, 0.0, tcrrr, y; -1
+4;  0, 0, 318; 300, 200; 1.0; 0, 0; 43.5, 300.0, ls,n; 0, 0; 43.5, 250.2, ls,n; y,y; z,z6, swz6; 0, 0; 100.0, 156.5, tcrrr, n; 0, 0; 100.0, 0.0, ls,n; 0, 0; 0.0, 0.0, ls,n; -1
+5;  0, 0, 102.01; 300, 200; 1.0; 150.0,  90; 0, 150, fc,z; -1
+6;  0, 0, 1180; 300, 200; 1.0; 16.0,  90; 0, 300, fc,y; y,y; z,z4, swz4; 0, 0; 17.0, 224.4, ls,n; y,y; z,z1, swz1; 0, 0; 100.0, 157.0, tcrrr, n; y,y; z,z2, swz2; 0, 0; 100.0, 0.0, ls,n; 0, 0; 0.0, 0.0, ls,n; -1

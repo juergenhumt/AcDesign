@@ -1,0 +1,46 @@
+# AcDesign: aircraft fuselage frames for FreeCAD
+
+Python scripts that build fuselage contours, frames, battens and skins from text files (`*.csv`) and write them as FreeCAD macros. The geometry was traced over 3-view drawings.
+
+```
+MPLBACKEND=Agg python3 AcFreeCad.py    # Corben Super Ace: Corben_zy90.FCMacro
+MPLBACKEND=Agg python3 LeoFreeCad.py   # LeO C.301: LeO_C301_01.FCMacro, contours, frames and battens
+MPLBACKEND=Agg python3 LeoSurf.py      # LeO C.301: LeO_C301_01_surf.FCMacro, the same with the skin
+```
+
+Needs numpy, scipy and matplotlib. The macros are written to this folder, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm, change `SCALE` at the top of the macro for another size.
+
+`AcFrmCntr.py` (Corben) and `LeoCntr.py` (LeO) plot the contours and frames to `*_cntr_plot.png`.
+
+## Input files
+
+`;` separates items, `,` separates values in an item, `#` starts a comment line. Reading of frames stops at the first blank line. Angles are in degrees.
+
+Contours: `dfCntr;<name>;<start>;<segment>;...` Each segment starts at the end of the one before it and normally continues its slope. `zu` and `zl` are the upper and lower line of the side view, `y` is the outline and `yc` the centre line of the top view.
+
+- start: `x, yz, angle, dmy`, or `<contour>, <segment no.>, angle, dmy` to start at the end of a segment of another contour
+- `x1, yz1, x2, yz2, ln`: line that continues the slope, only its length counts
+- `0, 0, length, angle, d, ln`: line with an absolute angle
+- `0, 0, r, 0, sweep, l|r, cr`: arc turning left or right
+
+Frames: `No; 0, 0, x1, x2, ...; h, b; 1.0; <segments>; -1` The shape is drawn in a box of the height `h` and the width `b` and scaled to the contours at the stations `x1, x2, ...` The outline starts at the top on the centre line. Frames are numbered consecutively from 1. The flag at the end of a segment says whether `r` is scaled with `y`, `z` or not (`n`).
+
+- `0, 0; y, z, ls, n`: line to the point `y, z`
+- `r, 0; y, z, tc<seq>, <flag>`: arc to the point `y, z`. `<seq>` are the turning directions (`l`, `r`) of the segment before, the arc and the segment behind it, e.g. `tcrrr`. With `r` = 0 the arc ends vertically
+- `r, 0; y, z, fc, <flag>`: circle with the centre `y, z`. Lines and arcs next to it are tangent to it, their `y, z` are not used if the circle is behind them
+- `y, y; z, z1, sw<contour>` behind a segment: its end point (`fcsw<contour>`: the centre) takes its height from the contour
+
+The contours `e1`, `e2` (inclined frames), `b0`, `b1`, .. and `s1`, `s2`, .. (battens) are only used for the LeO C.301, see the comments in `LeO_C301_01.csv` and `LeoBattens.py`.
+
+## Reference drawings
+
+The drawings are not part of this repository, because their copyright is not clarified. The scripts also run without them, the plots then have a white background. To see the drawing behind the contours, put your own copy into this folder:
+
+- `LeO_C-301-SNCASE-autogires_3v.png` (1419 x 1041 pixels): 3-view drawing of the LeO C.301 by Dr Dan Saranga, available at [the-blueprints.com](https://www.the-blueprints.com/blueprints/helicopters/helicopters-h-m/70469/view/leo-sncase_c-301_autogires/). `LeoCntr.py` makes `LeO_C301_ref.png` from it
+- `Corben_Super_Ace.jpg` (1626 x 1126 pixels): drawing of the Corben Super Ace by Bud Atkinson, available at [outerzone.co.uk](https://outerzone.co.uk/plan_details.asp?ID=849)
+
+If a downloaded drawing has another size or format, use graphics software to generate a picture with the file name and the size given above. The contours only lie on the drawing if its scale and position in the picture are right as well, so crop and scale it until they match in the plot.
+
+## License
+
+Copyright 2024-2026 Juergen Humt. AcDesign is free software under the GNU General Public License, version 3 or any later version, see `LICENSE`. This also covers the input files (`*.csv`) and the generated macros, as far as they are protected by copyright.
