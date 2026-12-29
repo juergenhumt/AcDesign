@@ -10,7 +10,13 @@ MPLBACKEND=Agg python3 LeoSurf.py      # LeO C.301: LeO_C301_01_surf.FCMacro, th
 
 Needs numpy, scipy and matplotlib. The macros are written to this folder, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm, change `SCALE` at the top of the macro for another size.
 
-`AcFrmCntr.py` (Corben) and `LeoCntr.py` (LeO) plot the contours and frames to `*_cntr_plot.png`.
+`AcFrmCntr.py` (Corben), `CorbenCntr.py` (Corben, complete fuselage) and `LeoCntr.py` (LeO) plot the contours and frames to `*_cntr_plot.png`.
+
+## Complete fuselage of the Corben Super Ace
+
+`CorbenSuperAce.FCMacro` is not generated, it holds all dimensions itself. Run it in FreeCAD: it builds the skin, bulkheads, stringers, spinner and windows in mm of the real aircraft (5640 mm from the spinner tip to the end of the rudder). The tables at its top are in pixels of the scanned drawing.
+
+`CorbenSuperAce.csv` has the same contours and bulkheads for the plot of `CorbenCntr.py`, one unit is 4 mm of the real aircraft. The macro does not read it, so a change to the CSV only changes the plot.
 
 ## Input files
 
@@ -38,6 +44,7 @@ The drawings are not part of this repository, because their copyright is not cla
 
 - `LeO_C-301-SNCASE-autogires_3v.png` (1419 x 1041 pixels): 3-view drawing of the LeO C.301 by Dr Dan Saranga, available at [the-blueprints.com](https://www.the-blueprints.com/blueprints/helicopters/helicopters-h-m/70469/view/leo-sncase_c-301_autogires/). `LeoCntr.py` makes `LeO_C301_ref.png` from it
 - `Corben_Super_Ace.jpg` (1626 x 1126 pixels): drawing of the Corben Super Ace by Bud Atkinson from *American Modeler*, June 1967, available at [outerzone.co.uk](https://outerzone.co.uk/plan_details.asp?ID=849)
+- `Corben_Super_Ace.pdf` (one page with a scan of 4242 x 3028 pixels): the same drawing for `CorbenCntr.py`, which makes `CorbenSuperAce_ref.png` from it. This needs Pillow and `pdfimages` (poppler-utils)
 
 If a downloaded drawing has another size or format, use graphics software to generate a picture with the file name and the size given above. The contours only lie on the drawing if its scale and position in the picture are right as well, so crop and scale it until they match in the plot.
 

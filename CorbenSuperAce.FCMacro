@@ -1,0 +1,666 @@
+# -*- coding: utf-8 -*-
+"""
+Complete fuselage of the Corben Super Ace, traced from Corben_Super_Ace.pdf
+(model plan, American Modeler June 1967).
+
+All tables are in pixels of the 400 dpi scan, turned by 0.45 deg so that the
+waterline is horizontal: x aft, z up from the waterline (top edge of the fuselage
+sides), y to the side. The inner edge of the thick outlines is the contour.
+LENGTH from the spinner tip to the trailing edge of the rudder gives the scale,
+so the document is in mm of the real aircraft with x = 0 at the spinner tip.
+
+Run it in FreeCAD, or:  freecadcmd CorbenSuperAce.FCMacro
+
+AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
+
+ This file is part of AcDesign
+
+     AcDesign is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License as published by the
+     Free Software Foundation, either version 3 of the License or any later
+     version.
+
+     AcDesign is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License along
+     with AcDesign.  If not, see <http://www.gnu.org/licenses/>.
+
+ Copyright 2026 Juergen Humt
+"""
+import math
+import FreeCAD as App
+import Part
+from FreeCAD import Vector
+
+LENGTH = 5640.0                     # mm, spinner tip to rudder trailing edge
+X_TIP, X_RUDDER = 144.0, 3719.0     # px
+SCALE = LENGTH/(X_RUDDER - X_TIP)
+
+# ---- stations -----------------------------------------------------------------
+XA, XF, XB, XBU, XC, XD, XE, XFF, XG, XH, XS = (
+    284, 366, 849, 921, 1112, 1637, 2116, 2431, 2753, 3107, 3470)
+XBE = 1785                          # end of the belly fairing
+PLY = 10.0                          # 1/16 inch of the plan
+
+# ---- contours -----------------------------------------------------------------
+W = [(284, 98.3), (320, 106.6), (366, 116.8), (420, 127.8), (490, 140.7), (570, 153.3),   # half width
+     (660, 164.5), (750, 172.4), (849, 177.6), (921, 179.7), (1010, 181.0), (1112, 181.3),
+     (1430, 181.3), (1637, 181.4), (1785, 181.2), (1900, 179.8), (2010, 176.8), (2119, 172.3),
+     (2280, 163.0), (2437, 151.0), (2600, 135.6), (2757, 117.8), (2930, 95.2), (3107, 68.9),
+     (3290, 39.8), (3470, 11.5)]
+ZU_NOSE = [(284, 58), (304, 71), (320, 81), (329, 88), (341, 100), (351, 112), (358, 124),
+           (364, 139), (366, 151)]
+ZL_COWL = [(284, -138.4), (320, -156.5), (366, -176), (420, -196.1), (490, -220.8),
+           (570, -244.5), (660, -268.2), (750, -289.0), (849, -309.9)]
+ZL_BELLY = [(849, -309.9), (900, -317.5), (960, -330), (1020, -342.3), (1080, -352.4),
+            (1112, -357), (1250, -371), (1430, -376.5), (1480, -373.8), (1600, -366),
+            (1700, -357.5), (1740, -353), (1765, -343), (1785, -331)]
+ZB = [(849, -252), (1112, -327.2), (1430, -357.8), (3470, -202.4)]    # bottom of the box (straight lines)
+Z1 = [(284, 151), (1637, 150), (2116, 150.6), (3107, 36)]             # upper end of the shoulder (straight lines)
+ZH = [(2116, 292.0), (3107, 50.0)]                                    # headrest
+ROOF = [(430, 285), (952, 284.5), (975, 275), (1000, 265), (1050, 256.5), (1136, 253.8), (1637, 243)]
+Y_NECK = 84.0                       # half width of cowl top and cabin
+
+# turtle deck: station, half width, corner radius of the headrest, sagitta/chord of the shoulder
+# (None: the arc ends vertically, as in front of E)
+DECK = [(2116, 76, 52, None), (2431, 62, 40, 0.149), (2753, 49, 27, 0.106)]
+R_H = 74.8                          # one arc at bulkhead H
+
+SPINNER = [(144, 0), (152, 19), (164, 33.5), (176, 45.5), (188, 55.5), (200, 63.5), (212, 70.5),
+           (224, 77), (236, 82.5), (248, 87.5), (262, 92), (272, 95)]
+Z_AXIS = -40.7
+
+# stringers of the turtle deck, (y, z) of their centers in the bulkhead drawings E, F, G, H
+STRINGERS = [          # (H only for comparison, there they follow from G)
+    [(0, 283), (0, 204), (0, 125), (0, 42)],
+    [(53, 268), (41, 196), (28, 123), (12, 41)],
+    [(67, 227), (54, 169), (39, 107), (24, 37)],
+    [(70, 146), (59, 106), (47, 67), (36, 30)],
+    [(125, 110), (102, 84), (75, 53), (47, 22)],
+    [(154, 55), (129, 44), (98, 29), (56, 11)]]
+BELLY_STRINGERS = [38.0, 113.0]
+
+FIN = [(3171, 6), (3120, 38), (2922, 105), (3018, 128), (3109, 176), (3174, 250), (3206, 315), (3219, 386),
+       (3245, 464), (3290, 529), (3355, 580), (3420, 598), (3462, 599)]
+RUDDER = [(3477, 596), (3624, 596), (3685, 570), (3714, 528), (3719, 476), (3719, -55), (3705, -94),
+          (3660, -139), (3576, -178), (3479, -201)]
+
+
+# ---- helpers ------------------------------------------------------------------
+def lin(tab, x):
+    for (a, fa), (b, fb) in zip(tab[:-1], tab[1:]):
+        if x <= b or b == tab[-1][0]:
+            return fa + (fb - fa)*(x - a)/(b - a)
+
+
+def cub(tab, x):
+    # monotone cubic interpolation (pchip)
+    X = [p[0] for p in tab]
+    Y = [p[1] for p in tab]
+    n = len(X)
+    h = [X[i+1] - X[i] for i in range(n-1)]
+    d = [(Y[i+1] - Y[i])/h[i] for i in range(n-1)]
+    m = [d[0]] + [0.0]*(n-2) + [d[-1]]
+    for i in range(1, n-1):
+        if d[i-1]*d[i] > 0:
+            a, b = 2*h[i] + h[i-1], h[i] + 2*h[i-1]
+            m[i] = (a + b)/(a/d[i-1] + b/d[i])
+    i = max(0, min(n-2, sum(1 for v in X if v <= x) - 1))
+    t = (x - X[i])/h[i]
+    return ((1 + 2*t)*(1-t)**2*Y[i] + t*(1-t)**2*h[i]*m[i]
+            + t*t*(3 - 2*t)*Y[i+1] + t*t*(t-1)*h[i]*m[i+1])
+
+
+def P(x, y, z):
+    return Vector((x - X_TIP)*SCALE, y*SCALE, z*SCALE)
+
+
+def line(x, a, b):
+    return Part.makeLine(P(x, *a), P(x, *b))
+
+
+def arc(x, a, m, b):
+    return Part.Arc(P(x, *a), P(x, *m), P(x, *b)).toShape()
+
+
+def bulge(a, b, ratio):
+    # middle point of an arc from a down to b, sagitta = ratio*chord, bulging outwards
+    dy, dz = b[0] - a[0], b[1] - a[1]
+    return ((a[0] + b[0])/2 - dz*ratio, (a[1] + b[1])/2 + dy*ratio)
+
+
+def upright(a, b):
+    # sagitta/chord of the arc from a to b that ends vertically in b
+    d, h = b[0] - a[0], a[1] - b[1]
+    r = (d*d + h*h)/(2*d)
+    c = math.hypot(d, h)
+    return (r - math.sqrt(r*r - c*c/4))/c
+
+
+def through(pnts, par):
+    c = Part.BSplineCurve()
+    c.interpolate(Points=pnts, Parameters=par)
+    return c
+
+
+def patches(section, xs):
+    """one smooth face per edge of the section, through its points at all stations xs.
+    All faces have the same parameters, so that neighbours have the same common edge"""
+    rows = [section(x) for x in xs]
+    u = [i/(N - 1.0) for i in range(N)]
+    v = [(x - xs[0])/float(xs[-1] - xs[0]) for x in xs]
+    res = []
+    for i in range(len(rows[0])):
+        cu = [through([P(x, *p) for p in r[i]], u) for x, r in zip(xs, rows)]
+        cv = [through(list(col), v) for col in zip(*[c.getPoles() for c in cu])]
+        srf = Part.BSplineSurface()
+        srf.buildFromPolesMultsKnots([c.getPoles() for c in cv], cu[0].getMultiplicities(), cv[0].getMultiplicities(),
+                                     cu[0].getKnots(), cv[0].getKnots(), False, False, 3, 3)
+        res.append(srf.toShape())
+    return Part.makeCompound(res)
+
+
+def steps(a, b, d=30.0):
+    n = int(math.ceil((b - a)/d))
+    n = max(n, 4)
+    return [a + (b - a)*i/n for i in range(n)] + [b]
+
+
+def bar(wires):
+    # solid through the wires, turned outside if necessary (or cutting with it fails)
+    s = Part.makeLoft(wires, True, True)
+    if s.Volume < 0:
+        s.reverse()
+    return s
+
+
+def poly(pnts):
+    return Part.makePolygon(list(pnts) + [pnts[0]])
+
+
+def mirrored(s):
+    return s.mirror(Vector(0, 0, 0), Vector(0, 1, 0))
+
+
+# ---- sections (right half, from the top to the bottom) --------------------------
+def shoulder(x):
+    w = cub(W, x)
+    a = (Y_NECK if x <= XD else lin([(XD, Y_NECK), (XE, 76)], x), lin(Z1, x))
+    return a, bulge(a, (w, 0), upright(a, (w, 0))), (w, 0)
+
+
+def belly(x):
+    # corner points of side and bottom
+    w, zb = cub(W, x), lin(ZB, x)
+    k = lin([(XB, 0.72), (XC, 0.85), (1430, 1.0), (XS, 1.0)], x)
+    dz = cub(ZL_BELLY, x) - zb if x < XBE else 0.0
+    y2, y3 = w*115/181, w*38/181
+    return [(w, 0), (w, zb), (y2, zb + k*dz), (y3, zb + dz), (0, zb + dz)]
+
+
+def lower(x):
+    return samples(belly(x))
+
+
+def body(x):
+    return [arcPnts(*shoulder(x))] + lower(x)
+
+
+N = 9
+
+
+def samples(pnts):
+    return [[(a[0] + (b[0]-a[0])*i/(N-1), a[1] + (b[1]-a[1])*i/(N-1)) for i in range(N)]
+            for a, b in zip(pnts[:-1], pnts[1:])]
+
+
+def circ(c, r, a, b):
+    # points on a circle, angles from the horizontal
+    return [(r*math.cos(math.radians(a + (b-a)*i/(N-1))), c + r*math.sin(math.radians(a + (b-a)*i/(N-1))))
+            for i in range(N)]
+
+
+def arcPnts(a, m, b):
+    c = Part.Arc(Vector(a[0], a[1], 0), Vector(m[0], m[1], 0), Vector(b[0], b[1], 0))
+    t0, t1 = c.FirstParameter, c.LastParameter
+    return [(v.x, v.y) for v in [c.value(t0 + (t1-t0)*i/(N-1)) for i in range(N)]]
+
+
+R_A = 97.9
+A0 = math.degrees(math.asin(-Z_AXIS/R_A))
+RING = [circ(Z_AXIS, R_A, a, b) for a, b in ((90, 58), (58, A0), (A0, -45), (-45, -65), (-65, -80), (-80, -90))]
+
+
+def cowl(x):
+    # from the circle of the nose ring to the section at B
+    w, zl = cub(W, x), cub(ZL_COWL, x)
+    f = (x - XA)/float(XB - XA)
+    f = f*f*(3 - 2*f)
+    pB = belly(XB)
+    new = samples([(p[0]/pB[0][0]*w, p[1]/pB[-1][1]*zl) for p in pB])
+    zA = RING[-1][-1][1]
+    low = [[((1-f)*p[0]*w/R_A + f*q[0], (1-f)*p[1]*zl/zA + f*q[1]) for p, q in zip(ring, n)]
+           for ring, n in zip(RING[2:], new)]
+    # the shoulder ends where the side starts
+    b = (low[0][0][0], 0)
+    if x > XF:
+        a = shoulder(x)[0]
+        return [arcPnts(a, bulge(a, b, upright(a, b)), b)] + low
+    g = (x - XA)/float(XF - XA)
+    zu = cub(ZU_NOSE, x)
+    a = (Y_NECK, zu)
+    shape = [samples([(0, zu), a])[0], arcPnts(a, bulge(a, b, upright(a, b)), b)]
+    top, side = RING[0][0][1], RING[1][-1][0]
+    return [[((1-g)*p[0]*b[0]/side + g*q[0], (1-g)*p[1]*zu/top + g*q[1]) for p, q in zip(ring, n)]
+            for ring, n in zip(RING[:2], shape)] + low
+
+
+def onH(y):
+    return (y, 50 - R_H + math.sqrt(R_H*R_H - y*y))
+
+
+def deckPnts(x):
+    """start, middle and end point of the four edges of the turtle deck. Between the
+    bulkheads the covering is straight, only its lower edge follows the sides"""
+    w = cub(W, x)
+    if x == XH:
+        y = [0, 14, 26, 36, w]
+        q = [onH(v) for v in y[:-1]] + [(w, 0)]
+        m = [onH((a + b)/2.0) for a, b in zip(y[:-1], y[1:])]
+        return [(q[i], m[i], q[i+1]) for i in range(4)]
+    row = [d[1:] for d in DECK if d[0] == x]
+    if not row:
+        xs = [d[0] for d in DECK] + [XH]
+        a, b = [(u, v) for u, v in zip(xs[:-1], xs[1:]) if u < x < v][0]
+        f = (x - a)/float(b - a)
+        res = [[tuple((1-f)*u + f*v for u, v in zip(p, q)) for p, q in zip(e, g)]
+               for e, g in zip(deckPnts(a), deckPnts(b))]
+        dy = w - res[3][2][0]
+        res[3][1] = (res[3][1][0] + dy/2, res[3][1][1])
+        res[3][2] = (w, 0)
+        return [tuple(e) for e in res]
+    h, r, k = row[0]
+    zu, z1 = lin(ZH, x), lin(Z1, x)
+    s = r*(1 - math.sqrt(0.5))
+    p = [(0, zu), (h-r, zu), (h, zu-r), (h, z1), (w, 0)]
+    k = upright(p[3], p[4]) if k is None else k
+    m = [((h-r)/2.0, zu), (h-s, zu-s), (h, (zu-r+z1)/2.0), bulge(p[3], p[4], k)]
+    return [(p[i], m[i], p[i+1]) for i in range(4)]
+
+
+def straight(e):
+    (a, m, b) = e
+    return abs((b[0]-a[0])*(m[1]-a[1]) - (b[1]-a[1])*(m[0]-a[0])) < 1e-3
+
+
+def edgePnts(e):
+    return samples([e[0], e[2]])[0] if straight(e) else arcPnts(*e)
+
+
+def deck(x):
+    return [line(x, e[0], e[2]) if straight(e) else arc(x, *e) for e in deckPnts(x)]
+
+
+def deckSkin(x):
+    return [edgePnts(e) for e in deckPnts(x)]
+
+
+# ---- skin ---------------------------------------------------------------------
+def prism(pnts, vec):
+    return Part.Face(poly(pnts)).extrude(vec)
+
+
+def cowlFront():
+    """front of the cowl top: rounded in the top view (r 37) and in the side view (r 21)"""
+    xE, z0, zu, h = 430.0, 151.0, 285.0, Y_NECK
+    r, q = 37.0, 21.0
+    s = math.sqrt(0.5)
+    p = lambda x, y: P(x, y, z0)
+    top = Part.Wire([Part.makeLine(p(xE, -h), p(XF+r, -h)),
+                     Part.Arc(p(XF+r, -h), p(XF+r-r*s, -h+r-r*s), p(XF, -h+r)).toShape(),
+                     Part.makeLine(p(XF, -h+r), p(XF, h-r)),
+                     Part.Arc(p(XF, h-r), p(XF+r-r*s, h-r+r*s), p(XF+r, h)).toShape(),
+                     Part.makeLine(p(XF+r, h), p(xE, h)), Part.makeLine(p(xE, h), p(xE, -h))])
+    p = lambda x, z: P(x, -120, z)
+    side = Part.Wire([Part.makeLine(p(xE, z0), p(XF, z0)), Part.makeLine(p(XF, z0), p(XF, zu-q)),
+                      Part.Arc(p(XF, zu-q), p(XF+q-q*s, zu-q+q*s), p(XF+q, zu)).toShape(),
+                      Part.makeLine(p(XF+q, zu), p(xE, zu)), Part.makeLine(p(xE, zu), p(xE, z0))])
+    sol = Part.Face(top).extrude(Vector(0, 0, 200*SCALE)).common(Part.Face(side).extrude(Vector(0, 240*SCALE, 0)))
+    x1 = (xE - X_TIP)*SCALE - 0.01
+    faces = [f for f in sol.Faces if f.BoundBox.XMin < x1 and f.BoundBox.ZLength > 0.01 or f.BoundBox.ZMin > z0*SCALE + 1]
+    # the corners of the deck in front of the rounding
+    plate = Part.Face(poly([P(XF, -h, z0), P(XF+r, -h, z0), P(XF+r, h, z0), P(XF, h, z0)]))
+    return faces + plate.cut(Part.Face(top)).Faces
+
+
+def cockpitCut(shape):
+    # below the side windows along their lower edge, behind them along the rim of the side view
+    top = prism([P(XD, -1, 60), P(XD, Y_NECK, 60), P(1768, 111, 60), P(1768, -1, 60)], Vector(0, 0, 400))
+    rim = Part.Wire([Part.Arc(P(1768, -1, zRim()), P(1946, -1, 41), P(XE, -1, 155)).toShape(),
+                     Part.makeLine(P(XE, -1, 155), P(XE, -1, 250)), Part.makeLine(P(XE, -1, 250), P(1768, -1, 250)),
+                     Part.makeLine(P(1768, -1, 250), P(1768, -1, zRim()))])
+    return shape.cut(top).cut(Part.Face(rim).extrude(Vector(0, 250*SCALE, 0)))
+
+
+def zRim(x=1768.0, y=111.0):
+    a, m, b = shoulder(x)
+    c = Part.Arc(Vector(a[0], a[1], 0), Vector(m[0], m[1], 0), Vector(b[0], b[1], 0)).toShape().Curve
+    return c.Center.y + math.sqrt(c.Radius**2 - (y - c.Center.x)**2)
+
+
+def skinHalf():
+    nose = [284, 292, 300, 310, 320, 329, 337, 344, 350, 355, 359, 362, 364, XF]
+    parts = [patches(cowl, nose), patches(lambda x: cowl(x)[-5:], steps(XF, XB, 20.0)),
+             patches(body, steps(XB, XC)), patches(body, steps(XC, 1430)), patches(body, steps(1430, XD)),
+             cockpitCut(patches(body, steps(XD, 1740))), cockpitCut(patches(body, steps(1740, XBE, 7.0))),
+             cockpitCut(patches(body, steps(XBE, XE)))]
+    for a, b in ((XE, XFF), (XFF, XG), (XG, XH)):
+        parts += [patches(deckSkin, steps(a, b)), patches(lower, steps(a, b))]
+    parts.append(patches(lower, steps(XH, XS)))
+    # cowl top and cabin
+    xs = [p[0] for p in ROOF]
+    ends = [(x, z, lin(Z1, x)) for x, z in ROOF]
+    for (xa, za, a1), (xb, zb, b1) in zip(ends[:-1], ends[1:]):
+        parts.append(Part.Face(poly([P(xa, 0, za), P(xb, 0, zb), P(xb, Y_NECK, zb), P(xa, Y_NECK, za)])))
+        parts.append(Part.Face(poly([P(xa, Y_NECK, za), P(xb, Y_NECK, zb), P(xb, Y_NECK, b1), P(xa, Y_NECK, a1)])))
+    # top behind H, bulkhead H above it and the end of the fuselage
+    parts.append(patches(lambda x: samples([(0, 0), (cub(W, x), 0)]), steps(XH, XS)))
+    parts.append(Part.Face(Part.Wire(deck(XH) + [line(XH, (cub(W, XH), 0), (0, 0)), line(XH, (0, 0), (0, 50))])))
+    wS, zS = cub(W, XS), lin(ZB, XS)
+    parts.append(Part.Face(poly([P(XS, 0, 0), P(XS, wS, 0), P(XS, wS, zS), P(XS, 0, zS)])))
+    return parts
+
+
+def mkSkin():
+    half = skinHalf()
+    faces = [f for s in half for f in s.Faces]
+    res = Part.makeCompound(faces + [mirrored(f) for f in faces] + cowlFront())
+    res.sewShape(0.5)
+    return res
+
+
+def headrestPad():
+    # soft block in front of bulkhead E
+    pnts = [e for e in deckPnts(XE)[:3]]
+    x0 = 2090.0
+    edges = [line(x0, e[0], e[2]) if straight(e) else arc(x0, *e) for e in pnts]
+    edges = edges + [mirrored(e) for e in edges]
+    edges.append(line(x0, (76, 150.6), (-76, 150.6)))
+    sol = Part.Face(Part.Wire(Part.__sortEdges__(edges))).extrude(Vector((XE - x0)*SCALE, 0, 0))
+    lens = Part.Wire([Part.Arc(P(XE, -120, 150.6), P(2098, -120, 222), P(XE, -120, 292)).toShape(),
+                      Part.makeLine(P(XE, -120, 292), P(XE, -120, 150.6))])
+    return sol.common(Part.Face(lens).extrude(Vector(0, 240*SCALE, 0)))
+
+
+def mkSpinner():
+    c = Part.BSplineCurve()
+    c.interpolate([P(x, 0, Z_AXIS + r) for x, r in SPINNER],
+                  InitialTangent=Vector(0.05, 0, 1), FinalTangent=Vector(1, 0, 0.27))
+    x, r = SPINNER[-1]
+    wire = Part.Wire([c.toShape(), Part.makeLine(P(x, 0, Z_AXIS + r), P(x, 0, Z_AXIS)),
+                      Part.makeLine(P(x, 0, Z_AXIS), P(X_TIP, 0, Z_AXIS))])
+    return Part.Face(wire).revolve(P(X_TIP, 0, Z_AXIS), Vector(1, 0, 0), 360)
+
+
+def mkGlass():
+    # side windows; they spread from the cabin (y 84) to the cockpit rim (y 111)
+    a, b = P(XD, Y_NECK, 243), P(1736, 107, 241)
+    c, d = P(1768, 111, zRim()), P(XD, Y_NECK, 150)
+    s = Part.makeRuledSurface(Part.makeLine(a, b), Part.makeLine(d, c))
+    return Part.makeCompound([s, mirrored(s)])
+
+
+def mkRoof():
+    p = [P(XD, -Y_NECK, 243), P(1736, -107, 241), P(1736, 107, 241), P(XD, Y_NECK, 243)]
+    return Part.Face(poly(p))
+
+
+# ---- structure ------------------------------------------------------------------
+def offEdge(x, e, d):
+    # edge moved inwards by d (arcs: smaller radius, lines: parallel)
+    a, m, b = e
+    if straight(e):
+        l = math.hypot(b[0]-a[0], b[1]-a[1])
+        n = ((b[1]-a[1])/l*d, -(b[0]-a[0])/l*d)
+        return ('l', (a[0]+n[0], a[1]+n[1]), (b[0]+n[0], b[1]+n[1]))
+    c = Part.Arc(Vector(a[0], a[1], 0), Vector(m[0], m[1], 0), Vector(b[0], b[1], 0)).toShape().Curve
+    return ('c', (c.Center.x, c.Center.y), c.Radius - d)
+
+
+def plate(x, pnts, t):
+    # symmetrical plate of thickness t behind x
+    pnts = [P(x, *p) for p in pnts]
+    return Part.Face(poly(pnts)).extrude(Vector(t*SCALE, 0, 0))
+
+
+def sym(p):
+    return p + [(-y, z) for y, z in p[::-1] if abs(y) > 1e-9]
+
+
+def upperPlate(x, h, zt, d, t, z0=0.0):
+    """bulkhead above the waterline in front of the cockpit, inside the sheet of thickness d"""
+    a, m, b = shoulder(x)
+    _, c, r = offEdge(x, (a, m, b), d)
+    y = h - d
+    zs = c[1] + math.sqrt(r*r - (y - c[0])**2)
+    w = c[0] + math.sqrt(r*r - (z0 - c[1])**2)
+    al = (math.atan2(zs-c[1], y-c[0]) + math.atan2(z0-c[1], w-c[0]))/2
+    mid = (c[0] + r*math.cos(al), c[1] + r*math.sin(al))
+    half = [line(x, (0, zt), (y, zt)), line(x, (y, zt), (y, zs)), arc(x, (y, zs), mid, (w, z0))]
+    edges = half + [mirrored(e) for e in half] + [line(x, (w, z0), (-w, z0))]
+    return Part.Face(Part.Wire(Part.__sortEdges__(edges))).extrude(Vector(t*SCALE, 0, 0))
+
+
+def box(x, t):
+    # part between the 1/16 sheet sides and on the bottom sheet
+    w, zb = cub(W, x + t) - PLY, max(lin(ZB, x), lin(ZB, x + t)) + 3
+    return plate(x, [(w, 0), (w, zb), (-w, zb), (-w, 0)], t)
+
+
+def deckPlate(x, t):
+    # upper part of E to H, a trace smaller than the smallest skin section over its thickness
+    half = deck(x)
+    w = cub(W, x)
+    edges = half + [mirrored(e) for e in half] + [line(x, (w, 0), (-w, 0))]
+    f = Part.Face(Part.Wire(Part.__sortEdges__(edges)))
+    m = App.Matrix()
+    k = 1 - 5.0/w                    # shrunk towards the waterline
+    m.scale(1, k, 0.975 if x < XH else 0.94)
+    return f.transformGeometry(m).extrude(Vector(t*SCALE, 0, 0))
+
+
+def mkFrames():
+    res = []
+    ring = Part.makeCylinder((R_A - 2)*SCALE, PLY*SCALE, P(XA+1, 0, Z_AXIS), Vector(1, 0, 0))
+    hole = Part.makeCylinder(69*SCALE, 3*PLY*SCALE, P(XA-PLY, 0, Z_AXIS), Vector(1, 0, 0))
+    res.append(('Frame_A', ring.cut(hole)))
+    # B: vertical above the waterline, inclined below it, with the former of the belly
+    t = 15.0
+    up = upperPlate(XBU - t, Y_NECK, 257, PLY, t)
+    w0, w1, zb = cub(W, XBU-t) - PLY, cub(W, XB) - PLY, lin(ZB, XB)
+    inc = Part.Face(poly([P(XBU-t, w0, 0), P(XB, w1, zb), P(XB, -w1, zb), P(XBU-t, -w0, 0)]))
+    inc = inc.extrude(Vector(t*SCALE, 0, 0))
+    p = belly(XB)[1:]
+    lip = plate(XB, sym([(y*0.97, z) for y, z in [p[0]]] + [(y*0.97, z+3) for y, z in p[1:-1]]), t)
+    res.append(('Frame_B', up.fuse([inc, lip]).removeSplitter()))
+    p = belly(XC)[1:]
+    lip = plate(XC, sym([(p[0][0]*0.95, p[0][1]+3)] + [(y*0.97, z+3) for y, z in p[1:-1]]), PLY)
+    res.append(('Frame_C', upperPlate(XC, Y_NECK, 244, PLY, PLY).fuse([box(XC, PLY), lip]).removeSplitter()))
+    xD = XD - PLY
+    res.append(('Frame_D', upperPlate(xD, Y_NECK, 233, PLY, PLY).fuse(box(xD, PLY)).removeSplitter()))
+    for name, x in (('E', XE), ('F', XFF), ('G', XG), ('H', XH)):
+        x0 = x if x < XH else XH - PLY - 1.5/SCALE
+        up = deckPlate(x, PLY)
+        if x == XH:
+            up.translate(Vector(-PLY*SCALE - 1.5, 0, 0))
+        res.append(('Frame_' + name, up.fuse(box(x0, PLY)).removeSplitter()))
+    return res
+
+
+def nearest(x, p):
+    # point of the turtle deck next to p, and the direction inwards
+    best = None
+    for e in deckPnts(x):
+        o = offEdge(x, e, 0)
+        if o[0] == 'l':
+            a, b = o[1], o[2]
+            l = math.hypot(b[0]-a[0], b[1]-a[1])
+            u = ((b[0]-a[0])/l, (b[1]-a[1])/l)
+            s = max(0, min(l, (p[0]-a[0])*u[0] + (p[1]-a[1])*u[1]))
+            q, n = (a[0]+s*u[0], a[1]+s*u[1]), (u[1], -u[0])
+        else:
+            c, r = o[1], o[2]
+            d = math.hypot(p[0]-c[0], p[1]-c[1])
+            n = ((c[0]-p[0])/d, (c[1]-p[1])/d)
+            q = (c[0]-r*n[0], c[1]-r*n[1])
+            if not (min(e[0][0], e[2][0])-0.5 <= q[0] <= max(e[0][0], e[2][0])+0.5
+                    and min(e[0][1], e[2][1])-0.5 <= q[1] <= max(e[0][1], e[2][1])+0.5):
+                continue
+        dist = math.hypot(p[0]-q[0], p[1]-q[1])
+        if best is None or dist < best[0]:
+            best = (dist, q, n)
+    return best[1], best[2]
+
+
+def locate(x, q):
+    # number of the edge and position on it (0..1) of the point q of the turtle deck
+    best = None
+    for i, e in enumerate(deckPnts(x)):
+        pts = edgePnts(e)
+        for j, (a, b) in enumerate(zip(pts[:-1], pts[1:])):
+            l2 = (b[0]-a[0])**2 + (b[1]-a[1])**2
+            f = max(0, min(1, ((q[0]-a[0])*(b[0]-a[0]) + (q[1]-a[1])*(b[1]-a[1]))/l2))
+            d = math.hypot(a[0]+f*(b[0]-a[0])-q[0], a[1]+f*(b[1]-a[1])-q[1])
+            if best is None or d < best[0]:
+                best = (d, i, (j + f)/(N-1))
+    return best[1:]
+
+
+def onEdge(x, i, f):
+    pts = edgePnts(deckPnts(x)[i])
+    j = min(int(f*(N-1)), N-2)
+    g = f*(N-1) - j
+    a, b = pts[j], pts[j+1]
+    l = math.hypot(b[0]-a[0], b[1]-a[1])
+    return (a[0]+g*(b[0]-a[0]), a[1]+g*(b[1]-a[1])), ((b[1]-a[1])/l, -(b[0]-a[0])/l)
+
+
+def mkStringers():
+    res = []
+    b, h, gap = PLY/2, 2*PLY, 2.0
+    for i, pnts in enumerate(STRINGERS):
+        wires = []
+        # between G and H the covering twists, so there are sections in between
+        for x, p in zip([XE, XFF, XG] + steps(XG, XH, 60)[1:], pnts[:3] + [None]*9):
+            if x > XG:                   # at the same place of the covering as at G
+                q, n = onEdge(x, *place)
+            elif i == 3:                 # in the corner between headrest and deck
+                q, n = deckPnts(x)[3][0], (-math.sqrt(0.5), -math.sqrt(0.5))
+                place = (3, 0.0)
+            else:
+                q, n = nearest(x, p)
+                place = locate(x, q)
+            if i == 0:
+                q, n = (0, q[1]), (0, -1)
+            u = (-n[1], n[0])
+            c = [(q[0]+gap*n[0]+f*b*u[0]+g*h*n[0], q[1]+gap*n[1]+f*b*u[1]+g*h*n[1])
+                 for f, g in ((-1, 0), (1, 0), (1, 1), (-1, 1))]
+            wires.append(poly([P(x if x < XH else XH - 1, *k) for k in c]))
+        s = bar(wires)
+        res += [s] if i == 0 else [s, mirrored(s)]
+    return res
+
+
+def mkBellyStringers():
+    res = []
+    xs = [XB + 1] + steps(XB, XC)[1:] + steps(XC, 1430)[1:] + steps(1430, XD)[1:] + steps(XD, 1740)[1:]
+
+    def bottom(x, y):
+        p = belly(x)[1:]
+        for a, b in zip(p[:-1], p[1:]):
+            if b[0] <= y <= a[0]:
+                return a[1] + (b[1]-a[1])*(y-a[0])/(b[0]-a[0])
+    for y in BELLY_STRINGERS:
+        wires = []
+        for x in xs:
+            z = max(bottom(x, y - PLY/2), bottom(x, y + PLY/2)) + 2
+            wires.append(poly([P(x, y-PLY/2, z), P(x, y+PLY/2, z), P(x, y+PLY/2, z+2*PLY), P(x, y-PLY/2, z+2*PLY)]))
+        s = bar(wires)
+        res += [s, mirrored(s)]
+    return res
+
+
+def isShoulder(f):
+    # curved part between the waterline and the line z1, from the nose ring to H
+    a, b, c, d = f.ParameterRange
+    v = f.valueAt((a + b)/2, (c + d)/2)
+    x, y, z = v.x/SCALE + X_TIP, abs(v.y)/SCALE, v.z/SCALE
+    if f.BoundBox.XLength < 1 or not 1 < z < lin(Z1, x) - 1:
+        return False
+    return x > XF or y > 0.5*cub(W, x)        # not the top of the nose
+
+
+# ---- document -------------------------------------------------------------------
+def build(doc):
+    def add(name, shape, color, parent, transp=0):
+        o = doc.addObject('Part::Feature', name)
+        o.Shape = shape
+        parent.addObject(o)
+        if App.GuiUp:
+            o.ViewObject.ShapeColor = tuple(float(c) for c in color)
+            o.ViewObject.Transparency = transp
+            o.ViewObject.Deviation = 0.03       # finer display, or stringers seem to come through
+            o.ViewObject.AngularDeflection = 5.0
+        return o
+
+    group = {n: doc.addObject('App::DocumentObjectGroup', n) for n in ('Outside', 'Structure', 'Contours', 'Reference')}
+    green, beige = (0.13, 0.42, 0.20), (0.90, 0.83, 0.66)
+    grey, wood = (0.75, 0.75, 0.78), (0.87, 0.72, 0.48)
+    skin = add('Skin', mkSkin(), beige, group['Outside'])
+    if App.GuiUp:
+        skin.ViewObject.DiffuseColor = [(green if isShoulder(f) else beige) + (0.0,) for f in skin.Shape.Faces]
+    add('CabinRoof', mkRoof(), beige, group['Outside'])
+    add('HeadrestPad', headrestPad(), (0.35, 0.2, 0.1), group['Outside'])
+    add('Spinner', mkSpinner(), grey, group['Outside'])
+    add('Windows', mkGlass(), (0.6, 0.8, 0.95), group['Outside'], 60)
+    deckS, bellyS = mkStringers(), mkBellyStringers()
+    for name, s in mkFrames():
+        # notches for the stringers, one by one because the stringers touch each other at H
+        for c in {'A': [], 'B': bellyS, 'C': bellyS, 'D': bellyS}.get(name[-1], deckS):
+            s = s.cut(c)
+        s = max(s.Solids, key=lambda v: v.Volume)          # without splinters between two notches
+        add(name, s, wood, group['Structure'])
+    for i, s in enumerate(deckS):
+        add('Stringer_%02d' % (i+1), s, wood, group['Structure'])
+    for i, s in enumerate(bellyS):
+        add('BellyStringer_%d' % (i+1), s, wood, group['Structure'])
+
+    def curve(tab, n=40):
+        x0, x1 = tab[0][0], tab[-1][0]
+        return [(x0 + (x1-x0)*i/n, cub(tab, x0 + (x1-x0)*i/n)) for i in range(n+1)]
+    side = {'zu_nose': curve(ZU_NOSE) + [(XF, 264), (372, 279), (387, 285)] + ROOF,
+            'zu_headrest': ZH, 'zl': curve(ZL_COWL) + curve(ZL_BELLY)[1:] + [(XS, lin(ZB, XS))], 'zb': ZB,
+            'waterline': [(XA, 0), (XS, 0)], 'z1': Z1[1:]}
+    for n, tab in side.items():
+        add('Contour_' + n, Part.makePolygon([P(x, 0, z) for x, z in tab]), (0, 0, 0), group['Contours'])
+    add('Contour_y', Part.makePolygon([P(x, y, 0) for x, y in curve(W, 80)]), (0, 0, 0), group['Contours'])
+    # fin and rudder only as outlines: the length is measured to the rudder
+    add('Fin_outline', Part.makePolygon([P(x, 0, z) for x, z in FIN[2:]] + [P(3462, 0, 6)]), (0, 0, 0.8), group['Reference'])
+    add('Rudder_outline', poly([P(x, 0, z) for x, z in RUDDER]), (0, 0, 0.8), group['Reference'])
+    doc.recompute()
+
+
+def main():
+    doc = App.newDocument('CorbenSuperAce')
+    build(doc)
+    if App.GuiUp:
+        import FreeCADGui as Gui
+        Gui.activeDocument().activeView().viewIsometric()
+        Gui.SendMsgToActiveView('ViewFit')
+    return doc
+
+
+main()
