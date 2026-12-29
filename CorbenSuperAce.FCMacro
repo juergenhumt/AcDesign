@@ -43,7 +43,7 @@ SCALE = LENGTH/(X_RUDDER - X_TIP)
 XA, XF, XB, XBU, XC, XD, XE, XFF, XG, XH, XS = (
     284, 366, 849, 921, 1112, 1637, 2116, 2431, 2753, 3107, 3470)
 XBE = 1785                          # end of the belly fairing
-PLY = 10.0                          # 1/16 inch of the plan
+PLY = 8.4                           # 1/16 inch of the plan
 
 # ---- contours -----------------------------------------------------------------
 W = [(284, 98.3), (320, 106.6), (366, 116.8), (420, 127.8), (490, 140.7), (570, 153.3),   # half width
