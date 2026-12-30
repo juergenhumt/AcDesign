@@ -145,7 +145,9 @@ def mkWire(elems):
     if MIRROR and any(abs(p[1]) > 1.0e-6 for e in elems for p in e):
         # the other side first, running backwards to the start on the center line:
         # contour y is only connected there, frames at both ends
-        edges = [mkEdge(e[::-1], -1) for e in elems[::-1]] + edges
+        other = [mkEdge(e[::-1], -1) for e in elems[::-1]]
+        # a frame that is open at the top is only connected at its end
+        edges = edges + other if abs(elems[0][0][1]) > 1.0e-6 else other + edges
     wire = Part.Wire(edges)
     if len(wire.Edges) != len(edges):
         # Part.Wire drops edges that are not connected without a message

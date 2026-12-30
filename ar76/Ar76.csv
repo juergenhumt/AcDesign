@@ -1,10 +1,12 @@
 # Arado Ar 76, contours and frames traced from Ar-76_FSI-A4_oz7204_95p13percentSC.pdf (Ar76Cntr.py)
 # 1 unit = 6 mm of the real aircraft (length 7200 mm = 1200 units), x= 0 is the spinner tip. Ordinates: the thrust line of the side view
 # is at 250, the center line of the top view at 620
-# zu: spinner, cowl and upper side, closed over the cockpit (x= 534 to 637), headrest, turtle deck, step at the tailplane, tail cone
-dfCntr;zu;0.00,247.60,62.6409,dmy; 0.0, 0.0, 42.948, 0.0, 39.4899, r,cr; 0.0, 0.0, 260.981, 0.0, 12.4182, r,cr; 0.0, 0.0, 0.001, 59.1879,d,ln; 0.0, 0.0, 9.794, 0.0, 45.5922, r,cr; 0.0, 0.0, 955.317, 0.0, 11.5332, r,cr; 0.0, 0.0, 14144.476, 0.0, 0.9293, r,cr; 0.0, 0.0, 1397.978, 0.0, 5.6003, r,cr; 0.0, 0.0, 20.253, 90.0000,d,ln; 0.0, 0.0, 0.001, -6.4712,d,ln; 0.0, 0.0, 20811.084, 0.0, 0.6264, r,cr; 0.0, 0.0, 0.001, -1.5814,d,ln; 0.0, 0.0, 1142.068, 0.0, 7.4442, r,cr; 0.0, 0.0, 8.465, -90.0000,d,ln; 0.0, 0.0, 0.001, 0.6576,d,ln; 0.0, 0.0, 7793.402, 0.0, 0.8549, r,cr; 0.0, 0.0, 0.001, -22.3928,d,ln; 0.0, 0.0, 836.863, 0.0, 2.7394, l,cr; 0.0, 0.0, 79.890, 0.0, 31.5633, r,cr;
+# zu: spinner, cowl and upper side, cockpit (front edge, upper edge of the closed doors, rear edge), headrest, turtle deck, step at the tailplane, tail cone
+dfCntr;zu;0.00,247.60,62.6409,dmy; 0.0, 0.0, 42.948, 0.0, 39.4899, r,cr; 0.0, 0.0, 260.981, 0.0, 12.4182, r,cr; 0.0, 0.0, 0.001, 59.1879,d,ln; 0.0, 0.0, 9.794, 0.0, 45.5922, r,cr; 0.0, 0.0, 955.317, 0.0, 11.5332, r,cr; 0.0, 0.0, 14144.476, 0.0, 0.9293, r,cr; 0.0, 0.0, 1397.978, 0.0, 1.4789, r,cr; 0.0, 0.0, 18.179, -76.8389,d,ln; 0.0, 0.0, 95.300, 0.0000,d,ln; 0.0, 0.0, 33.691, 80.1222,d,ln; 0.0, 0.0, 0.001, -6.4844,d,ln; 0.0, 0.0, 20811.084, 0.0, 0.6132, r,cr; 0.0, 0.0, 0.001, -1.5814,d,ln; 0.0, 0.0, 1142.068, 0.0, 7.4442, r,cr; 0.0, 0.0, 8.465, -90.0000,d,ln; 0.0, 0.0, 0.001, 0.6576,d,ln; 0.0, 0.0, 7793.402, 0.0, 0.8549, r,cr; 0.0, 0.0, 0.001, -22.3928,d,ln; 0.0, 0.0, 836.863, 0.0, 2.7394, l,cr; 0.0, 0.0, 79.890, 0.0, 31.5633, r,cr;
 # zl: spinner, cowl and lower side, tail cone
 dfCntr;zl;0.00,247.60,-73.2863,dmy; 0.0, 0.0, 29.230, 0.0, 54.6746, l,cr; 0.0, 0.0, 197.817, 0.0, 16.9254, l,cr; 0.0, 0.0, 0.001, -66.2740,d,ln; 0.0, 0.0, 1626.347, 0.0, 1.3977, l,cr; 0.0, 0.0, 43.259, 0.0, 54.5849, l,cr; 0.0, 0.0, 1361.776, 0.0, 11.1017, l,cr; 0.0, 0.0, 2378.842, 0.0, 2.3634, l,cr; 0.0, 0.0, 6156.904, 0.0, 2.1289, l,cr; 0.0, 0.0, 7378.212, 0.0, 3.2873, l,cr; 0.0, 0.0, 0.001, 14.7878,d,ln; 0.0, 0.0, 218.373, 0.0, 17.2520, l,cr; 0.0, 0.0, 15.649, 0.0, 66.2112, l,cr;
+# zd: outline of the folding doors on both sides of the cockpit. The first and the last point are corners of zu (Ar76Cockpit.py)
+dfCntr;zd;541.10,303.40,-76.8389,dmy; 0.0, 0.0, 27.626, -76.8389,d,ln; 0.0, 0.0, 84.326, 0.0000,d,ln; 0.0, 0.0, 27.305, 80.1222,d,ln;
 # y: outline of the top view (mean of both sides), yc: its center line
 dfCntr;y;0.00,620.00,67.1110,dmy; 0.0, 0.0, 43.069, 0.0, 58.4558, r,cr; 0.0, 0.0, 996.940, 0.0, 2.4354, l,cr; 0.0, 0.0, 0.001, 47.8325,d,ln; 0.0, 0.0, 96.747, 0.0, 33.1850, r,cr; 0.0, 0.0, 445.471, 0.0, 15.8076, r,cr; 0.0, 0.0, 6182.721, 0.0, 1.3298, l,cr; 0.0, 0.0, 3305.267, 0.0, 5.3630, r,cr; 0.0, 0.0, 9351.713, 0.0, 2.6314, r,cr; 0.0, 0.0, 0.001, -6.1800,d,ln; 0.0, 0.0, 707.193, 0.0, 6.3256, r,cr;
 dfCntr;yc;0.00,620.00,0.000,dmy; 0.0, 0.0, 1200.000, 0.0000,d,ln;
@@ -30,3 +32,7 @@ No; Y, Z, (X1..n); h, b; scf; r, 0; Y, Z, type, scaling of r; ...; -1
 9; 0, 0, 1009.1; 106.987, 55.194; 1.0; 0, 0; 6.700, 106.987, ls, n; 13.003, 0; 9.193, 100.231, tcrlr, z; 95.606, 0; 22.700, 12.831, tclrr, z; 19.569, 0; 0.000, 0.000, tcrrr, z; -1
 # frame 10: former 10, in front of the tail cone
 10; 0, 0, 1120.6; 82.930, 25.974; 1.0; 0, 0; 9.757, 82.930, ls, n; 474.364, 0; 12.494, 54.868, tcrrr, z; 206.069, 0; 10.329, 8.129, tcrrr, z; 9.699, 0; 0.000, 0.000, tcrrr, z; -1
+# frames 11 and 12: in the cockpit, no formers of the plan. Skin interpolated between former 5 and 6 (Ar76Cockpit.py), up to the upper edge of the
+# doors. The first line (ls) only closes the frame across the opening, Ar76FreeCad.py leaves it out
+11; 0, 0, 572; 158.554, 140.561; 1.0; 0, 0; 41.408, 158.554, ls, n; 80.840, 0; 61.077, 127.127, tcrrr, z; 173.851, 0; 64.075, 24.907, tcrrr, z; 28.078, 0; 43.452, 5.047, tcrrr, z; 189.115, 0; 0.000, 0.000, tcrrr, z; -1
+12; 0, 0, 605; 156.163, 136.732; 1.0; 0, 0; 39.324, 156.163, ls, n; 86.520, 0; 62.911, 115.017, tcrrr, z; 187.134, 0; 63.321, 26.688, tcrrr, z; 29.920, 0; 40.611, 4.386, tcrrr, z; 189.683, 0; 0.000, 0.000, tcrrr, z; -1

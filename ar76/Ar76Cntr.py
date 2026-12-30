@@ -68,7 +68,7 @@ def mkRef(fOut):
 
 if __name__ == "__main__":
     fName = HERE + '/' + 'Ar76'
-    nFrms = list(range(1, 11))      # frames to be drawn
+    nFrms = list(range(1, 13))      # frames to be drawn
 
     if not os.path.exists(os.path.join(HERE, REF)):
       mkRef(os.path.join(HERE, REF))

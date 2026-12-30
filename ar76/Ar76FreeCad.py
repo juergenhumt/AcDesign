@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """
 Writes the FreeCAD macro Ar76.FCMacro with the contours and frames of the Arado Ar 76
-in mm of the real aircraft. x = 0 is the spinner tip, the thrust line is at z = 1500.
+in mm of the real aircraft, and the opening of the cockpit (Ar76Cockpit). x = 0 is the spinner tip, the thrust line is at z = 1500.
 
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from AcCntr import AcCntr
 from AcFreeCad import getGeom, wrtMacro
 from Ar76Cntr import HERE, MM_UNIT, REF, mkRef
+from Ar76Cockpit import OPEN, cockpitCode
 
 if __name__ == "__main__":
     fName = HERE + '/' + 'Ar76'
@@ -43,6 +44,9 @@ if __name__ == "__main__":
     AcCntr.bgImg = REF
     with contextlib.redirect_stdout(io.StringIO()):
       geom = getGeom(fName)
+    # the frames in the cockpit are open at the top, without the line that closes them
+    geom = [(grp, name, elems[1:] if 'Frames'==grp and int(name[1:].split('_')[0]) in OPEN else elems)
+            for grp, name, elems in geom]
     for grp, name, elems in geom:
       print(f'{grp:9s} {name:10s} {len(elems):3d} elements')
 
@@ -54,6 +58,7 @@ if __name__ == "__main__":
     if txt.count('SCALE  = 1.0 ') != 1:
       raise RuntimeError('SCALE not found in the macro')
     txt = txt.replace('SCALE  = 1.0 ', f'SCALE  = {MM_UNIT:.1f} ')
+    txt += cockpitCode()
     with open(macName, 'w', encoding='utf-8') as outF:
       outF.write(txt)
     print('macro to ' + macName)

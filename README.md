@@ -17,7 +17,7 @@ Each airplane has its own folder with its input files, scripts, macros and drawi
 
 - `corben`: Corben Super Ace
 - `leo_c301`: autogiro LeO C.301
-- `ar76`: Arado Ar 76, contours and the frames at the 10 formers of the plan. The cockpit is still closed, the wing and the tail are missing
+- `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors. The skin, the wing and the tail are missing
 
 The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplanes. For a new one create a folder, put the input file there and enter both in the `__main__` block of `AcFrmCntr.py` and `AcFreeCad.py`.
 
@@ -26,6 +26,10 @@ The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplane
 `corben/CorbenSuperAce.FCMacro` is not generated, it holds all dimensions itself. Run it in FreeCAD: it builds the skin, bulkheads, stringers, spinner and windows in mm of the real aircraft (5640 mm from the spinner tip to the end of the rudder). The tables at its top are in pixels of the scanned drawing.
 
 `corben/CorbenSuperAce.csv` has the same contours and bulkheads for the plot of `CorbenCntr.py`, one unit is 4 mm of the real aircraft. The macro does not read it, so a change to the CSV only changes the plot.
+
+## Cockpit of the Ar 76
+
+The side view in `ar76/Ar76.csv` defines the opening: contour `zd` is the outline of the folding doors, `zu` passes through its first and last point. `Ar76Cockpit.py` puts both on the skin, which it interpolates between the formers 5 and 6. The frames 11 and 12 in the cockpit are no formers of the plan, they were fitted to the same skin. If `zd` or the formers 5 and 6 are changed they have to be adapted by hand.
 
 ## Input files
 
