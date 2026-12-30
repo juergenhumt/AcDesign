@@ -48,6 +48,13 @@ WING_DIR = os.path.normpath(os.path.join(HERE, '..', '..', 'FreeCADwing'))
 WING_LE = (1790.0, 2288.0)       # x, z of the leading edge at the center line
 INCIDENCE = 4.9                  # degrees
 
+# aileron: distance of its inner end from the root rib, front edge at the wing tip as (s, distance
+# behind the front edge of the straight part). The depth is in the project of the wing
+AILERON_INNER = 1094.0
+AILERON_TIP = [(4071.0, 0.0), (4137.0, 6.0), (4216.0, 17.0), (4270.0, 29.0), (4323.0, 43.0), (4400.0, 66.0)]
+# the front edge of the lower side is further forward by AILERON_SLOPE (dashed line of the plan)
+AILERON_SLOPE, AILERON_GAP = 37.0, 5.0
+
 # struts: chord and thickness. The plan has them for the model at a scale of 1:16
 MAIN, CABANE, JURY, STABIL = (76.0, 25.0), (45.0, 25.0), (25.0, 12.7), (38.0, 12.7)
 ROD, WIRE = 12.7, 6.0            # diameter of the spreader rod and of the wires (assumed)
@@ -81,6 +88,8 @@ class Wing:
       import wngProject as wp
       wDir = os.path.join(WING_DIR, 'ar76', '')
       prj = {key: val for k, key, val in rdKeys(wp, wDir + wp.SET_FILE)}
+      # depth of the aileron in % of the chord. The wing has only one
+      self.depth = wp.rdAileron(prj['aileron'])[2]
       inr, out = [rdWngDat(wDir + prj['datFlName'], j) for j in (0, 1)]
       self.sInr, self.sOut = inr[3], out[3]
       self.dihedral = [np.tan(np.radians(w[6])) for w in (inr, out)]
@@ -129,6 +138,26 @@ class Wing:
       # (ruled, sections) in the coordinates of the wing: s and the points (x, y)
       up = lambda sects: [(s, p + [0, self.raised(s)]) for s, p in sects]
       return [(True, up(self.inner)), (True, up(self.outer)), (False, up(self.tip))]
+
+    def aileron(self, gap):
+      """
+      body that cuts out the aileron, enlarged by the gap: lower and upper outline as (y, points
+      (x, s)). y is measured without the dihedral
+      """
+      s, p = self.outer[0]
+      j = int(np.argmin(p[:, 0]))
+      xH = (1 - self.depth/100)*p[0, 0]
+      yU, yL = np.interp(-xH, -p[:j+1, 0], p[:j+1, 1]), np.interp(xH, p[j:, 0], p[j:, 1])
+      sEnd = AILERON_TIP[-1][0]
+      res = []
+      for y in (yL - 60, yU + 60):
+        # the lower and the upper line meet at the end of the aileron
+        f = (yU - y)/(yU - yL)*AILERON_SLOPE
+        edge = [(AILERON_INNER, 0.0)] + AILERON_TIP
+        k = np.interp([q[0] for q in edge], [AILERON_TIP[0][0], sEnd], [1, 0.2])
+        pnts = [(xH + dx - f*kk - gap, ss - (gap if 0==i else 0)) for i, ((ss, dx), kk) in enumerate(zip(edge, k))]
+        res.append((y, pnts + [(p[0, 0] + 300, sEnd), (p[0, 0] + 300, AILERON_INNER - gap)]))
+      return res
 
 
 def rdKeys(wp, fName):
@@ -184,6 +213,10 @@ COMPLETE = '''
 WING_PAR = @PAR@      # parameters of the points of a section
 WING = [
 @WING@]
+# bodies that cut out the ailerons and the slightly larger opening in the wing: lower and upper
+# outline (y, points (x, s)), y without the dihedral, which raises them by rise + slope*s
+AILERON, AILERON_OPENING = @AILERON@, @OPENING@
+AILERON_RISE = @RISE@
 WING_POS = @POS@      # position on the aircraft, rows of the matrix for (x, y, s, 1)
 # struts of the right side: name, start, end, chord, thickness (0: rod with this diameter)
 STRUTS = [
@@ -203,15 +236,36 @@ def wingLoft(ruled, wires):
     return s
 
 
+def aileronBody(outlines, mat):
+    # mat is the position of the wing
+    wires = []
+    for y, pnts in outlines:
+        v = [App.Vector(SCALE*a, SCALE*y, SCALE*s) for a, s in pnts]
+        wires.append(Part.makePolygon(v + v[:1]))
+    body = Part.makeLoft(wires, True, True)
+    if body.Volume < 0:
+        body.reverse()
+    rise, slope = AILERON_RISE
+    return body.transformGeometry(mat.multiply(App.Matrix(1, 0, 0, 0, 0, 1, slope, SCALE*rise, 0, 0, 1, 0, 0, 0, 0, 1)))
+
+
 def mkWing():
+    # returns the wing and the right aileron
     mat = App.Matrix(*[v*(SCALE if k == 3 else 1) for row in WING_POS for k, v in enumerate(row)], 0, 0, 0, 1)
     mirror = lambda s: s.mirror(App.Vector(0, 0, 0), App.Vector(0, 1, 0))
-    solids = [wingLoft(ruled, [wingSection(*sect) for sect in sects]).transformGeometry(mat) for ruled, sects in WING]
+    # first everything is put in its position, then cut: a transformation of cut solids may be invalid
+    inner, outer, tip = [wingLoft(ruled, [wingSection(*sect) for sect in sects]).transformGeometry(mat) for ruled, sects in WING]
+    body, opening = [aileronBody(b, mat) for b in (AILERON, AILERON_OPENING)]
+    aileron = outer.common(body).fuse(tip.common(body))
+    if len(aileron.Solids) != 1:
+        raise RuntimeError('the aileron consists of %d parts' % len(aileron.Solids))
+    aileron = aileron.Solids[0]
+    solids = [s for part in (inner, outer.cut(opening), tip.cut(opening)) for s in part.Solids]
     if MIRROR:
         # the center section connects the root ribs of both sides
         root = wingSection(*WING[0][1][0]).transformGeometry(mat).Wires[0]
         solids += [mirror(s) for s in solids] + [wingLoft(True, [mirror(root), root])]
-    return Part.makeCompound(solids)
+    return Part.makeCompound(solids), aileron
 
 
 def mkStrut(p, q, chord, thk):
@@ -234,11 +288,16 @@ def mkStrut(p, q, chord, thk):
 
 def addWing():
     doc = App.ActiveDocument
-    obj = doc.addObject('Part::Feature', 'Wing')
-    obj.Shape = mkWing()
+    wing, aileron = mkWing()
+    shapes = [('Wing', wing, (0.75, 0.78, 0.82)), ('Aileron_r', aileron, (0.62, 0.66, 0.72))]
+    if MIRROR:
+        shapes.append(('Aileron_l', aileron.mirror(App.Vector(0, 0, 0), App.Vector(0, 1, 0)), (0.62, 0.66, 0.72)))
+    for name, shape, color in shapes:
+        obj = doc.addObject('Part::Feature', name)
+        obj.Shape = shape
+        if App.GuiUp:
+            obj.ViewObject.ShapeColor = color
     grp = doc.addObject('App::DocumentObjectGroup', 'Struts')
-    if App.GuiUp:
-        obj.ViewObject.ShapeColor = (0.75, 0.78, 0.82)
     for name, p, q, chord, thk in STRUTS:
         shape = mkStrut(p, q, chord, thk)
         shapes = [(name + '_r', shape)]
@@ -272,9 +331,14 @@ def completeCode(skin):
       txt += f'  ({ruled}, [\n' + ''.join(f'    ({num(s)}, [' + ', '.join(f'({num(x)}, {num(y)})' for x, y in p) + ']),\n'
                                          for s, p in sects) + '  ]),\n'
     pos = wing.matrix()/[1, 1, 1, MM_UNIT]
+    outl = lambda ol: '[' + ', '.join(f'({num(y)}, [' + ', '.join(f'({num(x)}, {num(s)})' for x, s in p) + '])' for y, p in ol) + ']'
+    # the dihedral is a straight line in the whole range of the aileron
+    slope = wing.dihedral[1]
+    rise = f'({num(wing.raised(wing.sOut) - slope*wing.sOut)}, {slope:.12g})'
     struts = ''.join(f'  ({n!r}, {pnt(p)}, {pnt(q)}, {c/MM_UNIT:.6g}, {t/MM_UNIT:.6g}),\n' for n, p, q, c, t in getStruts(wing, skin))
     return (COMPLETE.replace('@PAR@', '[' + ', '.join('%.9g' % v for v in wing.par) + ']')
-            .replace('@WING@', txt).replace('@POS@', repr([[float('%.12g' % v) for v in row] for row in pos])).replace('@STRUTS@', struts))
+            .replace('@WING@', txt).replace('@POS@', repr([[float('%.12g' % v) for v in row] for row in pos])).replace('@STRUTS@', struts).replace('@AILERON@', outl(wing.aileron(0.0)))
+            .replace('@OPENING@', outl(wing.aileron(AILERON_GAP))).replace('@RISE@', rise))
 
 
 if __name__ == "__main__":

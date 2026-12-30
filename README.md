@@ -41,7 +41,7 @@ The contours `zf` (fin), `zr` (rudder), `ts` (stabilizer) and `te` (elevator wit
 
 ## Complete Ar 76
 
-`Ar76Complete.py` puts the wing, the struts, the landing gear, the propeller, the windscreen and the headrest pad on the fuselage. The wing is the project `ar76` of [FreeCADwing](https://github.com/juergenhumt/FreeCADwing). Its directory has to be next to the one of AcDesign, or change `WING_DIR` in the script. The script only reads the files of the wing. The position of the wing and the ends of the struts are at the top of the script, in mm of the real aircraft, those of the landing gear in `Ar76Gear.py`, of propeller, windscreen and pad in `Ar76Details.py`. The pitch of the propeller and its direction of rotation are assumed. The wheel pants are separate objects. Hide them for the version without them.
+`Ar76Complete.py` puts the wing, the struts, the landing gear, the propeller, the windscreen and the headrest pad on the fuselage. The wing is the project `ar76` of [FreeCADwing](https://github.com/juergenhumt/FreeCADwing). Its directory has to be next to the one of AcDesign, or change `WING_DIR` in the script. The script only reads the files of the wing. The position of the wing and the ends of the struts are at the top of the script, in mm of the real aircraft, those of the landing gear in `Ar76Gear.py`, of propeller, windscreen and pad in `Ar76Details.py`. The ailerons are cut out of the wing here, FreeCADwing only cuts its ribs for them. The pitch of the propeller and its direction of rotation are assumed. The wheel pants are separate objects. Hide them for the version without them.
 
 ## Input files
 
