@@ -18,6 +18,10 @@ The positions were measured at the formers, in mm of the real aircraft: a and b 
 above the thrust line, d and f as distance from the center line. Between the formers the
 battens are straight.
 
+With fabricCode(skin, sag=True) the fabric sags between the battens (Ar76WingFabric): it is a
+membrane with the same tension in both directions that is fixed at the battens and at the first and
+the last frame. The battens are bent at the frames, there the fabric takes the shorter way inside.
+
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
  This file is part of AcDesign
@@ -39,6 +43,8 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 """
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.linalg import spsolve
 
 from Ar76Cntr import MM_UNIT, Z_REF
 from Ar76Skin import former
@@ -52,6 +58,8 @@ BATTENS = {'a': [-91.0, -81.0, -61.0, -51.0, -32.0, -20.0],
            'f': [175.0, 157.0, 141.0, 110.0, 79.0, 34.6]}
 FRAME_T, FRAME_D = 10.0, 25.0          # thickness and depth of the frames
 FABRIC_GAP = 6.0                 # smallest distance of the frames from the fabric between the battens
+SAG_GAP = 10.0                   # the same if the fabric sags
+BAY, ACROSS = 72, 24             # steps of the calculation between two frames and between two battens
 FRAME_INSET = 2.0                # distance of the frames from the metal skin above the fabric
 
 
@@ -136,6 +144,20 @@ addFabric()
 '''
 
 
+# replaces the ruled surfaces in mkFabric
+RULED = FABRIC[FABRIC.index('    # uppermost strip'):FABRIC.index('    faces += [polyFace(p)')]
+SAGGING = '''    # between the battens it sags
+    for rows in FABRIC_SAGGING:
+        srf = Part.BSplineSurface()
+        srf.interpolate([[vec([a + FABRIC_SAG*b for a, b in zip(p[:3], p[3:])]) for p in r] for r in rows])
+        faces.append(srf.toShape())
+    # on the battens
+    for r0, r1 in zip(FABRIC[:-1], FABRIC[1:]):
+        for j in range(1, len(r0) - 1, 2):
+            faces += Part.makeRuledSurface(Part.makeLine(vec(r0[j]), vec(r1[j])), Part.makeLine(vec(r0[j+1]), vec(r1[j+1]))).Faces
+'''
+
+
 def halfOutline(nFrm):
     # outline of a former from the bottom to the top: station, points (y, z), in mm
     x, p = former(nFrm)
@@ -159,8 +181,8 @@ def onOutline(p, value, col):
 
 class Fabric:
 
-    def __init__(self, skin):
-      self.skin = skin
+    def __init__(self, skin, gap=FABRIC_GAP):
+      self.skin, self.gap = skin, gap
       self.x, self.lines = zip(*[halfOutline(n) for n in FORMERS])
       zT = Z_REF*MM_UNIT
       self.zEdge = zT + Z_EDGE
@@ -224,8 +246,7 @@ class Fabric:
             res.append([a] + mid + [b])
       return res
 
-    @staticmethod
-    def cutBack(low, row):
+    def cutBack(self, low, row):
       # moves the points of the outline of a frame to the inside, if they are too close to the fabric
       fine = np.vstack([a + (b - a)*np.linspace(0, 1, 5, endpoint=False)[:, None] for a, b in zip(low[:-1], low[1:])] + [low[-1:]])
       res = []
@@ -234,9 +255,52 @@ class Fabric:
           d = (b - a)/np.linalg.norm(b - a)
           if 0 < (v - a) @ d < np.linalg.norm(b - a):
             n = np.array([d[1], -d[0]])                   # to the inside
-            v = v + n*max(FABRIC_GAP - (v - a) @ n, 0)
+            v = v + n*max(self.gap - (v - a) @ n, 0)
         res.append(v)
       return np.array(res)
+
+    def sagging(self):
+      """
+      fabric between the battens: faces with rows of points (x, y, z, dx, dy, dz), the last three are
+      the depth, one face for each pair of battens and frames
+      """
+      rows = self.rows()
+      x = np.concatenate([np.linspace(a, b, BAY, endpoint=False) for a, b in zip(self.x[:-1], self.x[1:])] + [self.x[-1:]])
+      t = np.linspace(0, 1, ACROSS + 1)
+      line = lambda j: np.array([np.interp(x, self.x, [r[j][c] for r in rows]) for c in range(3)]).T
+      nx, nt = len(x), len(t)
+      num = np.arange(nx*nt).reshape(nx, nt)
+      res, self.depth, self.depthFrame = [], 0.0, 0.0
+      for j in range(0, len(rows[0]) - 1, 2):
+        a, b = line(j), line(j+1)
+        if 0 == j:
+          a[:, 1] = [self.halfY(v) for v in x]
+        p = a[:, None] + (b - a)[:, None]*t[None, :, None]
+        L = np.linalg.norm(b - a, axis=1)
+        # p,xx + p,tt/L**2 = 0 inside, the ruled surface on the edges
+        i, k = [v.ravel() for v in np.meshgrid(np.arange(1, nx-1), np.arange(1, nt-1), indexing='ij')]
+        h0, h1, ct = x[i] - x[i-1], x[i+1] - x[i], (nt - 1)**2/L[i]**2
+        c0, c1 = 2/(h0*(h0 + h1)), 2/(h1*(h0 + h1))
+        edge = np.ones((nx, nt), bool)
+        edge[1:-1, 1:-1] = False
+        n = num[i, k]
+        r = np.concatenate([n, n, n, n, n, num[edge]])
+        c = np.concatenate([n, num[i-1, k], num[i+1, k], num[i, k-1], num[i, k+1], num[edge]])
+        v = np.concatenate([-c0 - c1 - 2*ct, c0, c1, ct, ct, np.ones(edge.sum())])
+        rhs = np.where(edge[:, :, None], p, 0.0).reshape(-1, 3)
+        q = spsolve(coo_matrix((v, (r, c))).tocsc(), rhs).reshape(p.shape)
+        # component at right angles to the surface, to the inside
+        nrm = np.cross(np.gradient(p, x, axis=0), (b - a)[:, None])
+        nrm /= np.linalg.norm(nrm, axis=2)[:, :, None]
+        nrm *= np.where(nrm[:, :, 1] - 1.0e-3*nrm[:, :, 2] > 0, -1, 1)[:, :, None] if j < 8 else np.where(nrm[:, :, 2] < 0, -1, 1)[:, :, None]
+        w = np.clip(((q - p)*nrm).sum(2), 0, None)
+        self.depth = max(self.depth, w.max())
+        self.depthFrame = max(self.depthFrame, w[::BAY].max())
+        # rows closer together at the frames, there the fabric is bent most
+        m = np.unique(np.round(BAY*0.5*(1 - np.cos(np.linspace(0, np.pi, 13)))).astype(int))
+        for f in range(len(self.x) - 1):
+          res.append([[np.r_[p[g, u], w[g, u]*nrm[g, u]] for u in range(0, nt, 2)] for g in f*BAY + m])
+      return res
 
     def frames(self):
       """ frames in the planes of the formers: (x, thickness, outer outline, inner outline) """
@@ -294,9 +358,9 @@ def offset(p, d):
     return q[np.r_[True, np.hypot(*np.diff(q, axis=0).T) > 0.5]]
 
 
-def fabricCode(skin):
+def fabricCode(skin, sag=False):
     # the part of the macro that replaces the lower rear part of the skin by fabric
-    fab = Fabric(skin)
+    fab = Fabric(skin, SAG_GAP if sag else FABRIC_GAP)
     num = lambda v: '%.7g' % (v/MM_UNIT)
     pnt = lambda p: '(' + ', '.join(num(c) for c in p) + ')'
     row = lambda ps: '[' + ', '.join(pnt(p) for p in ps) + ']'
@@ -306,6 +370,15 @@ def fabricCode(skin):
     rep = {'@RANGE@': f'({num(fab.x[0])}, {num(fab.x[-1])}), {num(fab.zEdge)}', '@BATTENS@': battens, '@FABRIC@': grid(fab.rows()),
            '@EDGE@': grid(fab.edge()), '@ENDS@': grid(fab.ends()), '@FRAMES@': frames}
     txt = FABRIC
+    if sag:
+      faces = ''.join('  [' + ',\n   '.join(row(r) for r in g) + '],\n' for g in fab.sagging())
+      txt = txt.replace(RULED, SAGGING).replace('\n\ndef polyFace', '''# fabric between the battens: faces with rows of points and the depth at each point (x, y, z, dx, dy, dz)
+FABRIC_SAGGING = [
+''' + faces + ''']
+
+
+def polyFace''', 1)
+      print(f'fuselage    largest depth of the fabric {fab.depth:.1f} mm, at the frames {fab.depthFrame:.1f} mm')
     for key, val in rep.items():
       txt = txt.replace(key, val)
     return txt

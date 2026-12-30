@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 Writes the FreeCAD macro Ar76_complete_fabric.FCMacro: the complete aircraft of Ar76Complete,
-but the wing is covered with fabric and has ribs and spars inside.
+but wing and tail surfaces are covered with fabric and have ribs and spars inside, and the
+fabric on the fuselage sags between the battens (Ar76TailFabric, Ar76Fabric).
 
 The nose is covered with sheet back to the rear edge of the front spar. The fabric behind it lies
 on the ribs in their whole width and sags between them. The tension along the chord pulls it inwards where the profile
@@ -13,7 +14,7 @@ ribs at the distance L this gives
 
 if the tension is the same in both directions and the shape between the ribs is a parabola. w is
 0 at the edge of the nose sheet and at the trailing edge. Far from the edges w = k*L**2/8.
-FABRIC_SAG at the top of the macro multiplies this depth.
+FABRIC_SAG at the top of the macro multiplies this depth and those of fuselage and tail.
 
 Ribs and spars are those of the project ar76 of FreeCADwing. The holes in the ribs are those of
 rib 5 of the plan. The ailerons have ribs, too, but their covering does not sag: the profile is
@@ -47,8 +48,9 @@ from Ar76Cntr import MM_UNIT
 from Ar76Complete import AILERON_ANGLE, MAX_AILERON, Wing, aircraft
 from Ar76Surf import FIT
 from Ar76Tail import ANGLES
+from Ar76TailFabric import tailFabricCode
 
-SAG_LINE = '''FABRIC_SAG     = 1.0      # depth of the fabric between the ribs of the wing, 1 = calculated, 0 = none
+SAG_LINE = '''FABRIC_SAG     = 1.0      # depth of the fabric between ribs and battens, 1 = calculated, 0 = none
 '''
 RIB_INSET, SPAR_INSET = 1.5, 8.0          # distance of ribs and rear spar from the covering
 FRONT_INSET = 3.0                # distance of the front spar from the nose sheet
@@ -181,7 +183,7 @@ def addWingFabric():
             obj.ViewObject.ShapeColor = color
     doc.recompute()
     if FABRIC_SAG < 0 or FABRIC_SAG > 3:
-        print('WARNING: FABRIC_SAG should be between 0 and 3, the fabric may touch the rear spar')
+        print('WARNING: FABRIC_SAG should be between 0 and 3, the fabric may touch the parts below it')
     print('wing with %d ribs covered with fabric on each side created' % len(RIBS))
 
 
@@ -335,7 +337,7 @@ def wingFabricCode(skin):
       for s in w.ribs:
         panels += rows(w.panel(max(s, h) - h, max(s, h) + h, upper, False, 3))
       panels += rows(w.panel(w.ribs[-1] + h, w.sEnd, upper, False))
-    print(f'largest depth of the fabric {w.depth:.1f} mm')
+    print(f'wing        largest depth of the fabric {w.depth:.1f} mm')
     lin = lambda a, b, n: list(np.linspace(a, b, n))
     nose = rows(w.nose(lin(0, w.sInr, 5))) + rows(w.nose(lin(w.sInr, w.sOut, 9))) + rows(w.nose(lin(w.sOut, w.sEnd, 41)))
     ribs = ''
@@ -356,4 +358,4 @@ def wingFabricCode(skin):
 
 
 if __name__ == "__main__":
-    mkMacro('_complete_fabric', lambda skin: aircraft(skin) + wingFabricCode(skin) + FIT, ANGLES + AILERON_ANGLE + SAG_LINE)
+    mkMacro('_complete_fabric', lambda skin: aircraft(skin, True) + wingFabricCode(skin) + tailFabricCode(skin) + FIT, ANGLES + AILERON_ANGLE + SAG_LINE)

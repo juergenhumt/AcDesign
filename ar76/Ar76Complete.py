@@ -416,9 +416,9 @@ def completeCode(skin):
             .replace('@HINGE@', '[' + ', '.join(pnt(p) for p in wing.hinge()) + ']').replace('@MAXA@', str(MAX_AILERON)))
 
 
-def aircraft(skin):
-    # all parts of the macro behind contours and frames
-    return (surfCode(skin) + fabricCode(skin) + tailCode(skin) + completeCode(skin) + gearCode(skin) + detailCode(skin)
+def aircraft(skin, sag=False):
+    # all parts of the macro behind contours and frames. sag: the fabric on the fuselage sags
+    return (surfCode(skin) + fabricCode(skin, sag) + tailCode(skin) + completeCode(skin) + gearCode(skin) + detailCode(skin)
             + engineCode(skin) + interiorCode(skin))
 
 
