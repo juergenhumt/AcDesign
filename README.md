@@ -8,7 +8,7 @@ MPLBACKEND=Agg python3 leo_c301/LeoFreeCad.py    # LeO C.301: LeO_C301_01.FCMacr
 MPLBACKEND=Agg python3 leo_c301/LeoSurf.py       # LeO C.301: LeO_C301_01_surf.FCMacro, the same with the skin
 MPLBACKEND=Agg python3 ar76/Ar76FreeCad.py       # Arado Ar 76: Ar76.FCMacro, contours, frames and cockpit opening
 MPLBACKEND=Agg python3 ar76/Ar76Surf.py          # Arado Ar 76: Ar76_surf.FCMacro, the same with the skin and the tail surfaces
-MPLBACKEND=Agg python3 ar76/Ar76Complete.py      # Arado Ar 76: Ar76_complete.FCMacro, the aircraft with wing and struts
+MPLBACKEND=Agg python3 ar76/Ar76Complete.py      # Arado Ar 76: Ar76_complete.FCMacro, the aircraft with wing, struts and landing gear
 ```
 
 Needs numpy, scipy and matplotlib. The macros are written to the folder of the airplane, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm (Ar 76: 6 mm, i.e. the size of the real aircraft), change `SCALE` at the top of the macro for another size.
@@ -19,7 +19,7 @@ Each airplane has its own folder with its input files, scripts, macros and drawi
 
 - `corben`: Corben Super Ace
 - `leo_c301`: autogiro LeO C.301
-- `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors, the skin, the tail surfaces, the wing and its struts. The landing gear is missing
+- `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors, the skin, the tail surfaces, the wing with its struts and the landing gear. Propeller and windscreen are missing
 
 The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplanes. For a new one create a folder, put the input file there and enter both in the `__main__` block of `AcFrmCntr.py` and `AcFreeCad.py`.
 
@@ -41,7 +41,7 @@ The contours `zf` (fin), `zr` (rudder), `ts` (stabilizer) and `te` (elevator wit
 
 ## Complete Ar 76
 
-`Ar76Complete.py` puts the wing and the struts on the fuselage. The wing is the project `ar76` of [FreeCADwing](https://github.com/juergenhumt/FreeCADwing). Its directory has to be next to the one of AcDesign, or change `WING_DIR` in the script. The script only reads the files of the wing. The position of the wing and the ends of the struts are at the top of the script, in mm of the real aircraft.
+`Ar76Complete.py` puts the wing, the struts and the landing gear on the fuselage. The wing is the project `ar76` of [FreeCADwing](https://github.com/juergenhumt/FreeCADwing). Its directory has to be next to the one of AcDesign, or change `WING_DIR` in the script. The script only reads the files of the wing. The position of the wing and the ends of the struts are at the top of the script, in mm of the real aircraft, those of the landing gear in `Ar76Gear.py`. The wheel pants are separate objects. Hide them for the version without them.
 
 ## Input files
 

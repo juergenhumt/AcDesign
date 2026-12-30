@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 Writes the FreeCAD macro Ar76_complete.FCMacro: fuselage and tail surfaces of
-Ar76Surf plus the wing and the struts. Contours and frames are hidden.
+Ar76Surf plus the wing, the struts and the landing gear (Ar76Gear). Contours and frames
+are hidden.
 
 The wing is the project ar76 of FreeCADwing, whose directory has to be next to the one
 of AcDesign (WING_DIR). Its files are only read: change the wing there. Here it is
@@ -38,6 +39,7 @@ import numpy as np
 
 from Ar76FreeCad import mkMacro        # also adds the directory of the shared modules
 from Ar76Cntr import HERE, MM_UNIT
+from Ar76Gear import gearCode
 from Ar76Surf import FIT, surfCode
 from Ar76Tail import getTail, tailCode
 
@@ -275,4 +277,4 @@ def completeCode(skin):
 
 
 if __name__ == "__main__":
-    mkMacro('_complete', lambda skin: surfCode(skin) + tailCode(skin) + completeCode(skin) + FIT)
+    mkMacro('_complete', lambda skin: surfCode(skin) + tailCode(skin) + completeCode(skin) + gearCode(skin) + FIT)
