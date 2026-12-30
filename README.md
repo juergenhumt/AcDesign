@@ -19,7 +19,7 @@ Each airplane has its own folder with its input files, scripts, macros and drawi
 
 - `corben`: Corben Super Ace
 - `leo_c301`: autogiro LeO C.301
-- `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors, the skin, the tail surfaces, the wing with its struts, the landing gear, propeller and windscreen
+- `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors, the skin, the tail surfaces, the wing with its struts, the landing gear, propeller, windscreen and the cockpit
 
 The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplanes. For a new one create a folder, put the input file there and enter both in the `__main__` block of `AcFrmCntr.py` and `AcFreeCad.py`.
 
@@ -41,7 +41,7 @@ The contours `zf` (fin), `zr` (rudder), `ts` (stabilizer) and `te` (elevator wit
 
 ## Complete Ar 76
 
-`Ar76Complete.py` puts the wing, the struts, the landing gear, the propeller, the windscreen with the skylight, the headrest pad, the exhausts, the air intakes and the trough with the gun on the fuselage. The wing is the project `ar76` of [FreeCADwing](https://github.com/juergenhumt/FreeCADwing). Its directory has to be next to the one of AcDesign, or change `WING_DIR` in the script. The script only reads the files of the wing. The position of the wing and the ends of the struts are at the top of the script, in mm of the real aircraft, those of the landing gear in `Ar76Gear.py`, of propeller, windscreen, skylight and pad in `Ar76Details.py`, of exhausts, intakes, air outlets and gun in `Ar76Engine.py`. The ailerons are cut out of the wing here, FreeCADwing only cuts its ribs for them. The pitch of the propeller and its direction of rotation are assumed. The wheel pants and the exhaust shrouds are separate objects. Hide them for the versions without them.
+`Ar76Complete.py` puts the wing, the struts, the landing gear, the propeller, the windscreen with the skylight, the headrest pad, the exhausts, the air intakes and the trough with the gun on the fuselage. The wing is the project `ar76` of [FreeCADwing](https://github.com/juergenhumt/FreeCADwing). Its directory has to be next to the one of AcDesign, or change `WING_DIR` in the script. The script only reads the files of the wing. The position of the wing and the ends of the struts are at the top of the script, in mm of the real aircraft, those of the landing gear in `Ar76Gear.py`, of propeller, windscreen, skylight and pad in `Ar76Details.py`, of exhausts, intakes, air outlets and gun in `Ar76Engine.py`. `Ar76Interior.py` adds the framework of the fuselage and the cockpit. The plan does not show them: the shapes follow photos of the Ar 68, sizes are typical ones and the positions of the tubes are guessed from the ends of the struts. To see the inside hide `Skin`. The ailerons are cut out of the wing here, FreeCADwing only cuts its ribs for them. The pitch of the propeller and its direction of rotation are assumed. The wheel pants and the exhaust shrouds are separate objects. Hide them for the versions without them.
 
 The control surfaces can be turned: set `ELEVATOR_ANGLE`, `RUDDER_ANGLE` and `AILERON_ANGLE` at the top of `Ar76_complete.FCMacro` and run it in FreeCAD (`Ar76_surf.FCMacro` has the first two). Their front edges are rounded around the hinge lines. Up to 25 degrees, for the ailerons up to 20 degrees, nothing touches. The scripts write 0 for all angles, for other values change them in `Ar76Tail.py` and `Ar76Complete.py`.
 
