@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Propeller, windscreen and headrest pad of the Arado Ar 76.
+Propeller, windscreen, skylight and headrest pad of the Arado Ar 76.
 
 All numbers are in mm of the real aircraft, measured in the plan: x from the spinner tip
 aft, y from the center line to the side, z with the thrust line at 1500. The plan shows
@@ -50,6 +50,11 @@ SCREEN = ((3122.0, 1926.0), (3261.0, 2092.0), 116.0, 122.0)
 SCREEN_REAR = [(3286.0, 158.0, 2040.0), (3284.0, 198.0, 1960.0), (3264.0, 231.0, 1892.0)]
 SCREEN_LOWER = [(3172.0, 190.0), (3238.0, 249.0)]
 FRAME = 12.0                     # diameter of the frame
+
+# skylight: window in the skin in front of the windscreen, half outline in the top view (x, y) from
+# the center line to the lower edge of the windscreen
+SKYLIGHT = [(2999.0, 0.0), (2999.0, 109.0), (3003.0, 134.0), (3011.0, 152.0), (3024.0, 169.0), (3042.0, 184.0),
+            (3075.0, 202.0), (3132.0, 219.0), (3179.0, 228.0), (3214.0, 232.0)]
 
 PAD, PAD_ROUND = 40.0, 28.0      # thickness of the headrest pad, radius of its edge
 
@@ -161,6 +166,15 @@ def pad(skin, n=21):
     return sects, mat
 
 
+def skylight(skin):
+    """ outline of the skylight in the top view (x, y), closed by the lower edge of the windscreen """
+    lines = windscreen(skin)[2]
+    lower = [tuple(p[:2]) for p in lines['base'][::-1]] + [tuple(p[:2]) for p in lines['lower'][::-1]]
+    yE = SKYLIGHT[-1][1]
+    right = SKYLIGHT[1:] + [p for p in lower if 0 <= p[1] < yE - 3 and p[0] < SKYLIGHT[-1][0]]
+    return right + [(x, -y) for x, y in right[::-1] if y > 1.0e-6]
+
+
 DETAILS = '''
 
 # propeller: sections of a blade: radius and points, position of the blades
@@ -174,6 +188,8 @@ FRAME_D = @FRAMED@
 # headrest pad: sections: distance from the bulkhead and points, position
 PAD = @PAD@
 PAD_POS = @PADPOS@
+# skylight: outline in the top view (x, y)
+SKYLIGHT = @SKYLIGHT@
 
 
 def matrix(rows):
@@ -220,10 +236,16 @@ def addDetails():
     for name, line in SCREEN_FRAME.items():
         t = tube(line)
         frame += t + ([mir(s) for s in t] if name not in ('lower', 'upper') else [])
+    # the skylight is cut out of the skin and becomes an object of its own
+    v = [vec((x, y, 260)) for x, y in SKYLIGHT]
+    tool = Part.Face(Part.makePolygon(v + v[:1])).extrude(App.Vector(0, 0, SCALE*100))
+    window = doc.Skin.Shape.common(tool)
+    doc.Skin.Shape = doc.Skin.Shape.cut(tool)
     grp = doc.addObject('App::DocumentObjectGroup', 'Details')
     for name, shape, color, tr in (
             ('Propeller', Part.makeCompound([blade.transformGeometry(matrix(m)) for m in BLADE_POS]), (0.45, 0.3, 0.18), 0),
             ('Windscreen', Part.makeCompound([pane(SCREEN_FRONT), side, mir(side)]), (0.7, 0.85, 0.95), 70),
+            ('Skylight', window, (0.7, 0.85, 0.95), 70),
             ('WindscreenFrame', Part.makeCompound(frame), (0.6, 0.63, 0.68), 0),
             ('HeadrestPad', solidLoft(PAD, True).transformGeometry(matrix(PAD_POS)), (0.12, 0.1, 0.1), 0)):
         obj = doc.addObject('Part::Feature', name)
@@ -233,7 +255,7 @@ def addDetails():
             obj.ViewObject.ShapeColor = color
             obj.ViewObject.Transparency = tr
     doc.recompute()
-    print('propeller, windscreen and headrest pad created')
+    print('propeller, windscreen, skylight and headrest pad created')
 
 
 addDetails()
@@ -254,7 +276,7 @@ def detailCode(skin):
            '@BLADEPOS@': '[' + ', '.join(mat(propMatrix(skin, PROP_ANGLE + a)) for a in (0, 180)) + ']',
            '@FRONT@': grid(front), '@SIDE@': grid(side),
            '@FRAMELINES@': '{\n' + ''.join(f'    {k!r}: {row(v)},\n' for k, v in lines.items()) + '}',
-           '@FRAMED@': num(FRAME), '@PAD@': sects(pads), '@PADPOS@': mat(pos)}
+           '@SKYLIGHT@': row(skylight(skin)), '@FRAMED@': num(FRAME), '@PAD@': sects(pads), '@PADPOS@': mat(pos)}
     txt = DETAILS
     for key, val in rep.items():
       txt = txt.replace(key, val)

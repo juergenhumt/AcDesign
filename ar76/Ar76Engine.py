@@ -2,7 +2,8 @@
 """
 Openings of the cowling of the Arado Ar 76: cooling air intake and slots in the nose,
 exhaust stubs with their shrouds, intakes of the carburetors, the flat air intake and the
-scoop below the fuselage and the scoop on the cowling.
+scoop below the fuselage and the scoop on the cowling, the air outlets behind the cowling
+and the trough with the machine gun on the right side.
 
 All numbers are in mm of the real aircraft, measured in the side, front and top view of the
 plan: x from the spinner tip aft, y to the right side, z with the thrust line at 1500. The
@@ -30,6 +31,7 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 """
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 
 from Ar76Cntr import MM_UNIT
 from Ar76Details import skinZ
@@ -63,6 +65,17 @@ SCOOP_LOW = (2114.0, 2290.0, 180.0, 77.0, 20.0)
 SCOOP_TOP = (710.0, 885.0, -189.0, 56.0, 18.0, 34.0)
 WALL = 6.0                       # thickness of the walls
 
+# air outlet on both sides: x of the rear edge of the cowling, depth of the step behind it, rear
+# end of the slope that leads back to the skin in the side view (x, z) from top to bottom
+OUTLET_X, OUTLET_DEPTH = 1790.0, 49.0
+OUTLET = [(1790.0, 1576.0), (1828.0, 1491.0), (1858.0, 1411.0), (1879.0, 1338.0), (1888.0, 1266.0),
+          (1879.0, 1186.0), (1850.0, 1121.0), (1790.0, 1061.0)]
+
+# trough of the machine gun: x from, x to, y of the middle, z of its bottom, radius
+TROUGH = (870.0, 1790.0, 89.0, 1813.0, 36.0)
+# gun: x of the muzzle, y, z, diameter of the jacket and of the muzzle, length of the muzzle
+GUN = (1300.0, 87.0, 1846.0, 36.0, 20.0, 14.0)
+
 
 ENGINE = '''
 
@@ -80,6 +93,11 @@ PIPES = {
 @PIPES@}
 # flat air intake: outline in the side view (x, z) of the body and of its cavity, half width
 BELLY = @BELLY@
+# air outlet, right side: outline in the side view (x, z), rows of points of the slope and of the step
+OUTLET, OUTLET_SLOPE, OUTLET_STEP = @OUTLET@
+# trough of the gun: x from, x to, outline in the front view (y, z). Gun: muzzle, rear end, diameters, length
+TROUGH = @TROUGH@
+GUN = @GUN@
 
 
 def oval(p, n, ref, a, b):
@@ -124,6 +142,38 @@ def mkOpenings(skin):
     return skin, Part.makeCompound(inside)
 
 
+def mkOutlet(skin):
+    # cuts the area behind the cowling out of the skin on both sides
+    y = 100
+    tools = [sideFace(OUTLET, 0).extrude(App.Vector(0, SCALE*y, 0))]
+    if MIRROR:
+        tools.append(sideFace(OUTLET, -y).extrude(App.Vector(0, SCALE*y, 0)))
+    for tool in tools:
+        skin = skin.cut(tool)
+    return skin, pane(OUTLET_SLOPE), pane(OUTLET_STEP)
+
+
+def mkTrough(skin):
+    # cuts the trough out of the skin, returns it, the inside of the trough and the gun
+    x0, x1, pnts = TROUGH
+    v = [vec((x0, y, z)) for y, z in pnts]
+    tool = Part.Face(Part.makePolygon(v + v[:1])).extrude(App.Vector(SCALE*(x1 - x0), 0, 0))
+    patch = skin.common(tool)
+    skin = skin.cut(tool)
+    inside = []
+    for f in patch.Faces:
+        # the space below the skin, without the skin itself
+        body = f.extrude(App.Vector(0, 0, -SCALE*100)).common(tool)
+        inside += [q for q in body.Faces if q.CenterOfMass.distanceToPoint(f.CenterOfMass) > 0.1*SCALE]
+        if len(inside) != len(body.Faces) - 1:
+            print('WARNING: the trough of the gun is not open')
+    p, q, d, dM, l = GUN
+    r = App.Vector(1, 0, 0)
+    gun = Part.makeCylinder(0.5*SCALE*d, SCALE*(q[0] - p[0] - l), vec(p) + r*(SCALE*l), r).fuse(
+          Part.makeCylinder(0.5*SCALE*dM, SCALE*(l + 1), vec(p), r))
+    return skin, Part.makeCompound(inside), gun
+
+
 def mkShroud():
     z = [p[1] for p in SHROUD]
     wires = []
@@ -142,6 +192,8 @@ def addEngine():
     dark, metal, paint = (0.08, 0.08, 0.08), (0.35, 0.33, 0.32), (0.75, 0.78, 0.82)
     n = len(doc.Skin.Shape.Faces)
     skin, inside = mkOpenings(doc.Skin.Shape)
+    skin, slope, step = mkOutlet(skin)
+    skin, trough, gun = mkTrough(skin)
     if not skin.isValid() or len(skin.Faces) != n:
         print('WARNING: the openings of the cowling are not correct')
     doc.Skin.Shape = skin
@@ -150,9 +202,11 @@ def addEngine():
                                Part.makeCylinder(0.5*SCALE*di, (vec(q) - vec(p)).Length, vec(p), vec(q) - vec(p)))
                                for p, q, d, di in STUBS])
     shroud = mkShroud()
-    shapes = [('NoseOpenings', inside, dark), ('ExhaustStubs_r', stubs, metal), ('ExhaustShroud_r', shroud, metal)]
+    shapes = [('NoseOpenings', inside, dark), ('ExhaustStubs_r', stubs, metal), ('ExhaustShroud_r', shroud, metal),
+              ('AirOutlet_r', slope, paint), ('AirOutletGap_r', step, dark), ('GunTrough', trough, paint), ('Gun', gun, dark)]
     if MIRROR:
-        shapes += [('ExhaustStubs_l', mir(stubs), metal), ('ExhaustShroud_l', mir(shroud), metal)]
+        shapes += [('ExhaustStubs_l', mir(stubs), metal), ('ExhaustShroud_l', mir(shroud), metal),
+                   ('AirOutlet_l', mir(slope), paint), ('AirOutletGap_l', mir(step), dark)]
     for name, (sects, cavity) in PIPES.items():
         shapes.append((name, ovalLoft(sects).cut(ovalLoft(cavity)), paint))
     body, cavity, w, wall = BELLY
@@ -188,6 +242,22 @@ def openings():
     a = np.degrees(np.arctan2(z2 - z1, y2 - y1))
     slot = arc(y1, z1, r, a + 90, a + 270) + arc(y2, z2, r, a - 90, a + 90)
     return [intake, slot, [(-y, z) for y, z in slot]]
+
+
+def outlet(skin, n=17, m=7):
+    """ outline (x, z), slope and step behind the cowling as rows of points """
+    skinY = lambda x, z: skin.skinY(x/MM_UNIT, z/MM_UNIT)*MM_UNIT
+    p = np.array(OUTLET)
+    # closer together at the ends, where the outline is round
+    zs = 0.5*(p[0, 1] + p[-1, 1]) + 0.5*(p[0, 1] - p[-1, 1])*np.cos(np.linspace(0, np.pi, n))
+    xs = PchipInterpolator(p[::-1, 1], p[::-1, 0])(zs)
+    depth = OUTLET_DEPTH*np.sqrt(np.clip((xs - OUTLET_X)/(xs.max() - OUTLET_X), 0, 1))
+    slope, step = [], []
+    for z, x, d in zip(zs[1:-1], xs[1:-1], depth[1:-1]):
+      a, b = skinY(OUTLET_X, z), skinY(x, z)
+      slope.append([(OUTLET_X + (x - OUTLET_X)*t, a - d + (b - a + d)*t, z) for t in np.linspace(0, 1, m)])
+      step.append([(OUTLET_X, a - d*t, z) for t in np.linspace(0, 1, 4)])
+    return [(x, z) for x, z in zip(xs[1:-1], zs[1:-1])] + [(OUTLET_X, zs[-2]), (OUTLET_X, zs[1])], slope, step
 
 
 def pipes(skin):
@@ -256,7 +326,15 @@ def engineCode(skin):
     body = [(x0, z0), (x1 - 8, z1), (x1, z1 + 8)] + [(x, zl(x) + top) for x in xs]
     cavity = [(x0 - 2, z0 + WALL), (x1 - 40, z1 + WALL), (x1 - 40, zl(x1 - 40) - 2), (x0 - 2, zl(x0) - 2)]
     pipe = ''.join(f'  {n!r}: ({sec(s)},\n    {sec(c)}),\n' for n, (s, c) in pipes(skin).items())
-    rep = {'@OPENINGS@': '[' + ',\n    '.join(row(o) for o in openings()) + ']', '@OPENINGX@': pnt(NOSE_X), '@DEPTH@': num(DEPTH),
+    grid = lambda g: '[\n' + ''.join('    ' + row(r) + ',\n' for r in g) + ']'
+    outl, slope, step = outlet(skin)
+    x0, x1, yM, zB, r = TROUGH
+    trough = [(yM + r, 2100.0)] + arc(yM, zB + r, r, 0, -180, 17) + [(yM - r, 2100.0)]
+    xG, yG, zG, d, dM, l = GUN
+    rep = {'@OUTLET@': f'{row(outl)}, {grid(slope)}, {grid(step)}',
+           '@TROUGH@': f'({num(x0)}, {num(x1)}, {row(trough)})',
+           '@GUN@': f'({pnt((xG, yG, zG))}, {pnt((x1, yG, zG))}, {num(d)}, {num(dM)}, {num(l)})',
+           '@OPENINGS@': '[' + ',\n    '.join(row(o) for o in openings()) + ']', '@OPENINGX@': pnt(NOSE_X), '@DEPTH@': num(DEPTH),
            '@STUBS@': '[' + ', '.join(f'({pnt(p)}, {pnt(q)}, {num(STUB_D[0])}, {num(STUB_D[1])})' for p, q in stubs) + ']',
            '@SHROUDY@': row(shroud), '@SHROUD@': row(SHROUD), '@PIPES@': pipe,
            '@BELLY@': f'({row(body)},\n    {row(cavity)}, {num(w)}, {num(WALL)})'}

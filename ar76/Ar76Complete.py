@@ -64,6 +64,11 @@ MAX_AILERON = 20                 # up to this angle nothing touches
 AILERON_ANGLE = '''AILERON_ANGLE  = 0.0      # degrees, right aileron up and left one down if positive
 '''
 
+# trim tabs behind the trailing edge of the aileron: from, to (distance from the root rib). Depth,
+# radius of the corners, thickness
+TABS = [(1570.0, 2096.0), (3054.0, 3594.0)]
+TAB_DEPTH, TAB_ROUND, TAB_THICK = 28.0, 26.0, 4.0
+
 # struts: chord and thickness. The plan has them for the model at a scale of 1:16
 MAIN, CABANE, JURY, STABIL = (76.0, 25.0), (45.0, 25.0), (25.0, 12.7), (38.0, 12.7)
 ROD, WIRE = 12.7, 6.0            # diameter of the spreader rod and of the wires (assumed)
@@ -184,6 +189,18 @@ class Wing:
         res.append((y, pnts + [(xEnd, sEnd), (xEnd, AILERON_INNER - gap)]))
       return res
 
+    def tabs(self):
+      # trim tabs like the bodies of the aileron: lower and upper outline (y, points (x, s))
+      xT, r = self.outer[0][1][0, 0], TAB_ROUND
+      a = np.linspace(0, np.pi/2, 7)
+      res = []
+      for s0, s1 in TABS:
+        xE = xT + TAB_DEPTH
+        line = [(xT - 25, s0), (xT + TAB_DEPTH - r, s0)] + [(xE - r + r*np.sin(b), s0 + r - r*np.cos(b)) for b in a[1:]]
+        line += [(xE - r + r*np.cos(b), s1 - r + r*np.sin(b)) for b in a] + [(xT - 25, s1)]
+        res.append([(y, line) for y in (-0.5*TAB_THICK, 0.5*TAB_THICK)])
+      return res
+
     @staticmethod
     def room(p):
       # by how much the front edge p, points relative to the hinge line, moves forward if it is turned
@@ -258,6 +275,7 @@ WING = [
 # bottom to the top (y, points (x, s)), y without the dihedral, which raises them by rise + slope*s
 AILERON, AILERON_OPENING = @AILERON@, @OPENING@
 AILERON_RISE = @RISE@
+TABS = @TABS@      # trim tabs of the aileron, like AILERON
 AILERON_HINGE = @HINGE@      # two points of the hinge line, right side
 WING_POS = @POS@      # position on the aircraft, rows of the matrix for (x, y, s, 1)
 # struts of the right side: name, start, end, chord, thickness (0: rod with this diameter)
@@ -301,7 +319,7 @@ def mkWing():
     aileron = outer.common(body).fuse(tip.common(body))
     if len(aileron.Solids) != 1:
         raise RuntimeError('the aileron consists of %d parts' % len(aileron.Solids))
-    aileron = aileron.Solids[0]
+    aileron = aileron.Solids[0].fuse([aileronBody(b, mat) for b in TABS]).Solids[0]
     solids = [s for part in (inner, outer.cut(opening), tip.cut(opening)) for s in part.Solids]
     if MIRROR:
         # the center section connects the root ribs of both sides
@@ -386,6 +404,7 @@ def completeCode(skin):
     return (COMPLETE.replace('@PAR@', '[' + ', '.join('%.9g' % v for v in wing.par) + ']')
             .replace('@WING@', txt).replace('@POS@', repr([[float('%.12g' % v) for v in row] for row in pos])).replace('@STRUTS@', struts).replace('@AILERON@', outl(wing.aileron(0.0)))
             .replace('@OPENING@', outl(wing.aileron(AILERON_GAP))).replace('@RISE@', rise)
+            .replace('@TABS@', '[' + ', '.join(outl(b) for b in wing.tabs()) + ']')
             .replace('@HINGE@', '[' + ', '.join(pnt(p) for p in wing.hinge()) + ']').replace('@MAXA@', str(MAX_AILERON)))
 
 
