@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Writes the FreeCAD macro Ar76.FCMacro with the contours and frames of the Arado Ar 76
+in mm of the real aircraft. x = 0 is the spinner tip, the thrust line is at z = 1500.
+
+AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
+
+ This file is part of AcDesign
+
+     AcDesign is free software: you can redistribute it and/or modify
+     it under the terms of the GNU General Public License as published by the
+     Free Software Foundation, either version 3 of the License or any later
+     version.
+
+     AcDesign is distributed in the hope that it will be useful,
+     but WITHOUT ANY WARRANTY; without even the implied warranty of
+     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+     GNU General Public License for more details.
+
+     You should have received a copy of the GNU General Public License along
+     with AcDesign.  If not, see <http://www.gnu.org/licenses/>.
+
+ Copyright 2026 Juergen Humt
+"""
+
+import contextlib
+import io
+import os
+import sys
+
+# the shared modules are in the directory above
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from AcCntr import AcCntr
+from AcFreeCad import getGeom, wrtMacro
+from Ar76Cntr import HERE, MM_UNIT, REF, mkRef
+
+if __name__ == "__main__":
+    fName = HERE + '/' + 'Ar76'
+
+    if not os.path.exists(os.path.join(HERE, REF)):
+      mkRef(os.path.join(HERE, REF))
+    AcCntr.bgImg = REF
+    with contextlib.redirect_stdout(io.StringIO()):
+      geom = getGeom(fName)
+    for grp, name, elems in geom:
+      print(f'{grp:9s} {name:10s} {len(elems):3d} elements')
+
+    macName = fName + '.FCMacro'
+    wrtMacro(geom, macName, os.path.basename(fName) + '.csv')
+    # the header names the script that wrote the macro, one unit is MM_UNIT mm
+    with open(macName, encoding='utf-8') as inpF:
+      txt = inpF.read().replace('AcFreeCad.py', os.path.basename(__file__))
+    if txt.count('SCALE  = 1.0 ') != 1:
+      raise RuntimeError('SCALE not found in the macro')
+    txt = txt.replace('SCALE  = 1.0 ', f'SCALE  = {MM_UNIT:.1f} ')
+    with open(macName, 'w', encoding='utf-8') as outF:
+      outF.write(txt)
+    print('macro to ' + macName)
