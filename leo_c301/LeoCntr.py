@@ -30,9 +30,12 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 """
 
 import os
+import sys
 import numpy as np
 import matplotlib.image as mpimg
 
+# the shared modules are in the directory above
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import AcGlobal
 from AcCntr import AcCntr
 from AcFrame16 import readFrmData

@@ -3,20 +3,27 @@
 Python scripts that build fuselage contours, frames, battens and skins from text files (`*.csv`) and write them as FreeCAD macros. The geometry was traced over 3-view drawings.
 
 ```
-MPLBACKEND=Agg python3 AcFreeCad.py    # Corben Super Ace: Corben_zy90.FCMacro
-MPLBACKEND=Agg python3 LeoFreeCad.py   # LeO C.301: LeO_C301_01.FCMacro, contours, frames and battens
-MPLBACKEND=Agg python3 LeoSurf.py      # LeO C.301: LeO_C301_01_surf.FCMacro, the same with the skin
+MPLBACKEND=Agg python3 AcFreeCad.py              # Corben Super Ace: Corben_zy90.FCMacro
+MPLBACKEND=Agg python3 leo_c301/LeoFreeCad.py    # LeO C.301: LeO_C301_01.FCMacro, contours, frames and battens
+MPLBACKEND=Agg python3 leo_c301/LeoSurf.py       # LeO C.301: LeO_C301_01_surf.FCMacro, the same with the skin
 ```
 
-Needs numpy, scipy and matplotlib. The macros are written to this folder, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm, change `SCALE` at the top of the macro for another size.
+Needs numpy, scipy and matplotlib. The macros are written to the folder of the airplane, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm, change `SCALE` at the top of the macro for another size.
 
-`AcFrmCntr.py` (Corben), `CorbenCntr.py` (Corben, complete fuselage) and `LeoCntr.py` (LeO) plot the contours and frames to `*_cntr_plot.png`.
+`AcFrmCntr.py` (Corben), `corben/CorbenCntr.py` (Corben, complete fuselage) and `leo_c301/LeoCntr.py` (LeO) plot the contours and frames to `*_cntr_plot.png` in the folder of the airplane.
+
+Each airplane has its own folder with its input files, scripts, macros and drawings:
+
+- `corben`: Corben Super Ace
+- `leo_c301`: autogiro LeO C.301
+
+The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplanes. For a new one create a folder, put the input file there and enter both in the `__main__` block of `AcFrmCntr.py` and `AcFreeCad.py`.
 
 ## Complete fuselage of the Corben Super Ace
 
-`CorbenSuperAce.FCMacro` is not generated, it holds all dimensions itself. Run it in FreeCAD: it builds the skin, bulkheads, stringers, spinner and windows in mm of the real aircraft (5640 mm from the spinner tip to the end of the rudder). The tables at its top are in pixels of the scanned drawing.
+`corben/CorbenSuperAce.FCMacro` is not generated, it holds all dimensions itself. Run it in FreeCAD: it builds the skin, bulkheads, stringers, spinner and windows in mm of the real aircraft (5640 mm from the spinner tip to the end of the rudder). The tables at its top are in pixels of the scanned drawing.
 
-`CorbenSuperAce.csv` has the same contours and bulkheads for the plot of `CorbenCntr.py`, one unit is 4 mm of the real aircraft. The macro does not read it, so a change to the CSV only changes the plot.
+`corben/CorbenSuperAce.csv` has the same contours and bulkheads for the plot of `CorbenCntr.py`, one unit is 4 mm of the real aircraft. The macro does not read it, so a change to the CSV only changes the plot.
 
 ## Input files
 
@@ -36,11 +43,11 @@ Frames: `No; 0, 0, x1, x2, ...; h, b; 1.0; <segments>; -1` The shape is drawn in
 - `r, 0; y, z, fc, <flag>`: circle with the centre `y, z`. Lines and arcs next to it are tangent to it, their `y, z` are not used if the circle is behind them
 - `y, y; z, z1, sw<contour>` behind a segment: its end point (`fcsw<contour>`: the centre) takes its height from the contour
 
-The contours `e1`, `e2` (inclined frames), `b0`, `b1`, .. and `s1`, `s2`, .. (battens) are only used for the LeO C.301, see the comments in `LeO_C301_01.csv` and `LeoBattens.py`.
+The contours `e1`, `e2` (inclined frames), `b0`, `b1`, .. and `s1`, `s2`, .. (battens) are only used for the LeO C.301, see the comments in `leo_c301/LeO_C301_01.csv` and `leo_c301/LeoBattens.py`.
 
 ## Reference drawings
 
-The drawings are not part of this repository, because their copyright is not clarified. The scripts also run without them, the plots then have a white background. To see the drawing behind the contours, put your own copy into this folder:
+The drawings are not part of this repository, because their copyright is not clarified. The scripts also run without them, the plots then have a white background. To see the drawing behind the contours, put your own copy into the folder of the airplane:
 
 - `LeO_C-301-SNCASE-autogires_3v.png` (1419 x 1041 pixels): 3-view drawing of the LeO C.301 by Dr Dan Saranga, available at [the-blueprints.com](https://www.the-blueprints.com/blueprints/helicopters/helicopters-h-m/70469/view/leo-sncase_c-301_autogires/). `LeoCntr.py` makes `LeO_C301_ref.png` from it
 - `Corben_Super_Ace.jpg` (1626 x 1126 pixels): drawing of the Corben Super Ace by Bud Atkinson from *American Modeler*, June 1967, available at [outerzone.co.uk](https://outerzone.co.uk/plan_details.asp?ID=849)

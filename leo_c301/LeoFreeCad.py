@@ -31,7 +31,10 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 import contextlib
 import io
 import os
+import sys
 
+# the shared modules are in the directory above
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from AcCntr import AcCntr
 from AcFreeCad import getElems, getGeom, wrtMacro
 from LeoBattens import BATTEN_H, BATTEN_W, frmTo3D, getBattens, shrinkFrames, unfold

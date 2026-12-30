@@ -190,10 +190,10 @@ def wrtMacro(geom, macName, src):
 
 
 if __name__ == "__main__":
-    fDir = os.path.dirname(os.path.abspath(__file__))
+    fDir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'corben')
     fName = fDir + '/' + 'Corben_zy90'
-    # the macro is stored next to this script
-    outDir = os.path.dirname(os.path.abspath(__file__))
+    # the macro is stored next to the input file
+    outDir = fDir
 
     with contextlib.redirect_stdout(io.StringIO()):
       geom = getGeom(fName)

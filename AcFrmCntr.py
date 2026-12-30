@@ -340,7 +340,7 @@ def prnFrame(names):
 
 
 if __name__ == "__main__":
-    fDir = os.path.dirname(os.path.abspath(__file__))
+    fDir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'corben')
     fName = fDir + '/' + 'Corben_zy90'
     nFrms = [1, 2, 3, 4, 5, 6]      # frames to be drawn
 

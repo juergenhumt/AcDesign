@@ -51,7 +51,7 @@ class AcCntr(ABC):
     
     cDirStr='x'
     acg = None  # this variable stores an instance of AcGlobal
-    bgImg = 'Corben_Super_Ace.jpg'  # background image, set it before the first AcCntr(...)
+    bgImg = 'Corben_Super_Ace.jpg'  # background image next to the input file, set it before the first AcCntr(...)
     
     
     shared_config = "Global Default Value"
@@ -220,7 +220,7 @@ class AcCntr(ABC):
       
       self.acg = AcGlobal.AcGlobal()      
       
-      fName = os.path.join(os.path.dirname(os.path.abspath(__file__)), self.bgImg)
+      fName = os.path.join(os.path.dirname(os.path.abspath(fName)), self.bgImg)
       if os.path.exists(fName):
         img=mpimg.imread(fName)
       else:
