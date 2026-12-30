@@ -42,7 +42,7 @@ from Ar76Cntr import HERE, MM_UNIT
 from Ar76Details import detailCode
 from Ar76Gear import gearCode
 from Ar76Surf import FIT, surfCode
-from Ar76Tail import getTail, tailCode
+from Ar76Tail import ANGLES, getTail, tailCode
 
 WING_DIR = os.path.normpath(os.path.join(HERE, '..', '..', 'FreeCADwing'))
 WING_LE = (1790.0, 2288.0)       # x, z of the leading edge at the center line
@@ -54,6 +54,13 @@ AILERON_INNER = 1094.0
 AILERON_TIP = [(4071.0, 0.0), (4137.0, 6.0), (4216.0, 17.0), (4270.0, 29.0), (4323.0, 43.0), (4400.0, 66.0)]
 # the front edge of the lower side is further forward by AILERON_SLOPE (dashed line of the plan)
 AILERON_SLOPE, AILERON_GAP = 37.0, 5.0
+# Between both edges the front side is a part of a cylinder around the hinge line, which lies
+# this far behind the middle of the edges, at right angles to their connection
+AILERON_HINGE = 60.0
+MAX_AILERON = 20                 # up to this angle nothing touches
+# line at the top of the macro
+AILERON_ANGLE = '''AILERON_ANGLE  = 0.0      # degrees, right aileron up and left one down if positive
+'''
 
 # struts: chord and thickness. The plan has them for the model at a scale of 1:16
 MAIN, CABANE, JURY, STABIL = (76.0, 25.0), (45.0, 25.0), (25.0, 12.7), (38.0, 12.7)
@@ -139,25 +146,57 @@ class Wing:
       up = lambda sects: [(s, p + [0, self.raised(s)]) for s, p in sects]
       return [(True, up(self.inner)), (True, up(self.outer)), (False, up(self.tip))]
 
+    def aileronFront(self):
+      # upper and lower front edge of the aileron, its hinge line (x, y) and radius
+      p = self.outer[0][1]
+      j = int(np.argmin(p[:, 0]))
+      xU = (1 - self.depth/100)*p[0, 0]
+      xL = xU - AILERON_SLOPE
+      vU = np.array([xU, np.interp(-xU, -p[:j+1, 0], p[:j+1, 1])])
+      vL = np.array([xL, np.interp(xL, p[j:, 0], p[j:, 1])])
+      d = (vU - vL)/np.linalg.norm(vU - vL)
+      vH = 0.5*(vU + vL) + AILERON_HINGE*np.array([d[1], -d[0]])
+      return vU, vL, vH, np.linalg.norm(vU - vH)
+
     def aileron(self, gap):
       """
-      body that cuts out the aileron, enlarged by the gap: lower and upper outline as (y, points
-      (x, s)). y is measured without the dihedral
+      body that cuts out the aileron, enlarged by the gap: outlines from the bottom to the top as
+      (y, points (x, s)). y is measured without the dihedral
       """
-      s, p = self.outer[0]
-      j = int(np.argmin(p[:, 0]))
-      xH = (1 - self.depth/100)*p[0, 0]
-      yU, yL = np.interp(-xH, -p[:j+1, 0], p[:j+1, 1]), np.interp(xH, p[j:, 0], p[j:, 1])
-      sEnd = AILERON_TIP[-1][0]
+      vU, vL, vH, r = self.aileronFront()
+      xEnd, sEnd = self.outer[0][1][0, 0] + 300, AILERON_TIP[-1][0]
+      edge = [(AILERON_INNER, 0.0)] + AILERON_TIP
+      # the lower and the upper line meet at the end of the aileron
+      k = np.interp([q[0] for q in edge], [AILERON_TIP[0][0], sEnd], [1, 0.2])
+      # heights: outside of the wing and along the cylinder
+      a = np.linspace(np.arctan2(*(vL - vH)[::-1]) % (2*np.pi), np.arctan2(*(vU - vH)[::-1]) % (2*np.pi), 13)
+      line = [(vL[1] - 60, vL[0])] + [(vH[1] + r*np.sin(b), vH[0] + r*np.cos(b)) for b in a[::-1]][::-1] + [(vU[1] + 60, vU[0])]
+      front = lambda x, dx, kk: vU[0] + dx - (vU[0] - x)*kk
+      # near the wing tip the front edge is not a part of the cylinder, the opening has to be larger there
+      prof = np.array(line[1:-1])[:, ::-1]
+      gaps = [gap + (self.room(np.c_[front(prof[:, 0], dx, kk), prof[:, 1]] - vH) if gap > 0 else 0)
+              for (ss, dx), kk in zip(edge, k)]
       res = []
-      for y in (yL - 60, yU + 60):
-        # the lower and the upper line meet at the end of the aileron
-        f = (yU - y)/(yU - yL)*AILERON_SLOPE
-        edge = [(AILERON_INNER, 0.0)] + AILERON_TIP
-        k = np.interp([q[0] for q in edge], [AILERON_TIP[0][0], sEnd], [1, 0.2])
-        pnts = [(xH + dx - f*kk - gap, ss - (gap if 0==i else 0)) for i, ((ss, dx), kk) in enumerate(zip(edge, k))]
-        res.append((y, pnts + [(p[0, 0] + 300, sEnd), (p[0, 0] + 300, AILERON_INNER - gap)]))
+      for y, x in line:
+        pnts = [(front(x, dx, kk) - g, ss - (gap if 0==i else 0)) for i, ((ss, dx), kk, g) in enumerate(zip(edge, k, gaps))]
+        res.append((y, pnts + [(xEnd, sEnd), (xEnd, AILERON_INNER - gap)]))
       return res
+
+    @staticmethod
+    def room(p):
+      # by how much the front edge p, points relative to the hinge line, moves forward if it is turned
+      res = 0.0
+      for a in np.radians(np.linspace(-MAX_AILERON - 1, MAX_AILERON + 1, 21)):
+        q = p @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+        q = q[np.argsort(q[:, 1])]
+        y = p[(p[:, 1] >= q[0, 1]) & (p[:, 1] <= q[-1, 1])]
+        res = max(res, (y[:, 0] - np.interp(y[:, 1], q[:, 1], q[:, 0])).max())
+      return res
+
+    def hinge(self):
+      # two points of the hinge line of the aileron on the aircraft
+      vH = self.aileronFront()[2]
+      return [self.place(*vH, s) for s in (AILERON_INNER, self.sOut)]
 
 
 def rdKeys(wp, fName):
@@ -195,7 +234,7 @@ def getStruts(wing, skin):
     (xF, zF), (xS, yS) = STAB
     sect = (skin.cone if xF/MM_UNIT > skin.xCone else skin.tail).section(xF/MM_UNIT)
     p = np.array([xF, np.interp(zF/MM_UNIT, sect[:, 1], sect[:, 0])*MM_UNIT, zF])
-    parts, zStab = getTail(skin.xStep)
+    parts, zStab = getTail(skin.xStep)[:2]
     y, prof = min(parts['Stabilizer'][0][2], key=lambda sc: abs(sc[0]*MM_UNIT - yS))
     q = np.array([xS, yS, (zStab - np.interp(xS/MM_UNIT, prof[:, 0], prof[:, 1]))*MM_UNIT])
     struts.append(('Tail', extend(q, p, 10), extend(p, q, 5), *STABIL))
@@ -213,10 +252,11 @@ COMPLETE = '''
 WING_PAR = @PAR@      # parameters of the points of a section
 WING = [
 @WING@]
-# bodies that cut out the ailerons and the slightly larger opening in the wing: lower and upper
-# outline (y, points (x, s)), y without the dihedral, which raises them by rise + slope*s
+# bodies that cut out the ailerons and the slightly larger opening in the wing: outlines from the
+# bottom to the top (y, points (x, s)), y without the dihedral, which raises them by rise + slope*s
 AILERON, AILERON_OPENING = @AILERON@, @OPENING@
 AILERON_RISE = @RISE@
+AILERON_HINGE = @HINGE@      # two points of the hinge line, right side
 WING_POS = @POS@      # position on the aircraft, rows of the matrix for (x, y, s, 1)
 # struts of the right side: name, start, end, chord, thickness (0: rod with this diameter)
 STRUTS = [
@@ -295,6 +335,11 @@ def addWing():
     for name, shape, color in shapes:
         obj = doc.addObject('Part::Feature', name)
         obj.Shape = shape
+        if name != 'Wing':
+            # both hinge lines point outwards, so the ailerons turn in opposite directions
+            side = 1 if name.endswith('_r') else -1
+            p, q = [App.Vector(v.x, side*v.y, v.z) for v in (vec(AILERON_HINGE[0]), vec(AILERON_HINGE[1]))]
+            turn(obj, p, q - p, -AILERON_ANGLE, 'AILERON_ANGLE', @MAXA@)
         if App.GuiUp:
             obj.ViewObject.ShapeColor = color
     grp = doc.addObject('App::DocumentObjectGroup', 'Struts')
@@ -338,8 +383,10 @@ def completeCode(skin):
     struts = ''.join(f'  ({n!r}, {pnt(p)}, {pnt(q)}, {c/MM_UNIT:.6g}, {t/MM_UNIT:.6g}),\n' for n, p, q, c, t in getStruts(wing, skin))
     return (COMPLETE.replace('@PAR@', '[' + ', '.join('%.9g' % v for v in wing.par) + ']')
             .replace('@WING@', txt).replace('@POS@', repr([[float('%.12g' % v) for v in row] for row in pos])).replace('@STRUTS@', struts).replace('@AILERON@', outl(wing.aileron(0.0)))
-            .replace('@OPENING@', outl(wing.aileron(AILERON_GAP))).replace('@RISE@', rise))
+            .replace('@OPENING@', outl(wing.aileron(AILERON_GAP))).replace('@RISE@', rise)
+            .replace('@HINGE@', '[' + ', '.join(pnt(p) for p in wing.hinge()) + ']').replace('@MAXA@', str(MAX_AILERON)))
 
 
 if __name__ == "__main__":
-    mkMacro('_complete', lambda skin: surfCode(skin) + tailCode(skin) + completeCode(skin) + gearCode(skin) + detailCode(skin) + FIT)
+    mkMacro('_complete', lambda skin: surfCode(skin) + tailCode(skin) + completeCode(skin) + gearCode(skin) + detailCode(skin) + FIT,
+            ANGLES + AILERON_ANGLE)

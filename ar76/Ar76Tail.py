@@ -8,6 +8,9 @@ hinge line. The tips of rudder and elevator in front of which there is no fin or
 stabilizer (horn balance) have a section of their own and are rounded: the thickness
 decreases like an ellipse, as the front view of the plan shows it for the rudder.
 
+Rudder and elevator are turned around their hinge lines by the angles at the top of the
+macro. Their front edges are rounded around the hinge line, so that they can move.
+
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
  This file is part of AcDesign
@@ -81,6 +84,15 @@ def section(xF, xR, xL, xT, t):
     return np.c_[x, np.maximum(y, 0.5*T_EDGE)]
 
 
+def movable(xF, r, xR, xL, xT, t):
+    # section behind a hinge line at xF + r, the part in front of it is rounded. It lies inside
+    # of a circle with the radius r around the hinge line, if the half thickness is not larger
+    p = section(xF + r, xR, xL, xT, t)
+    a = np.linspace(0, np.pi/2, 9)[:-1]
+    nose = np.c_[xF + r*(1 - np.cos(a)), np.maximum(p[0, 1]*np.sin(a), 0.5*T_EDGE)]
+    return np.vstack([nose, p])
+
+
 def ellipse(t, f):
     return t*np.sqrt(np.clip(1 - np.clip(f, 0, 1)**2, 0, 1))
 
@@ -92,7 +104,8 @@ def tips(s1, s2, n=13):
 
 def getTail(xStep):
     """
-    returns the parts of each surface: (vertical, ruled, [(station, section), ..])
+    returns the parts of each surface: (vertical, ruled, [(station, section), ..]), the height of the
+    stabilizer and x of the hinge lines of rudder and elevator
     xStep is the station of the step in the fuselage in front of the stabilizer
     """
     fin, rud, stb, elv = Outline('zf'), Outline('zr'), Outline('ts', YC), Outline('te', YC)
@@ -108,7 +121,14 @@ def getTail(xStep):
     parts['Fin'] = [(True, True, [(z, section(front(z), xFin, fin.line(z), rud.line(z), tFin(z))) for z in zs])]
 
     zLow = [z for z in np.linspace(rud.p[:, 1].min(), zHorn, 2000) if rud.cross(z)[1] - xRud > 1.5][0]
-    low = [(z, section(xRud, rud.cross(z)[1], fin.line(z), rud.line(z), tFin(z))) for z in rud.stations(zLow, zHorn)]
+    zs = rud.stations(zLow, zHorn)
+    # radius of the front edge: largest half thickness at the hinge line
+    rRud = max(section(xRud, rud.line(z), fin.line(z), rud.line(z), tFin(z))[0, 1] for z in zs)
+    # at the lower end the sections must be longer than this radius
+    depth = lambda z: rud.cross(z)[1] - xRud
+    zLow = [z for z in np.linspace(zLow, zHorn, 2000) if depth(z) > 1.3*rRud][0]
+    zs = rud.stations(zLow, zHorn)
+    low = [(z, movable(xRud, rRud, rud.cross(z)[1], fin.line(z), rud.line(z), tFin(z))) for z in zs]
     horn = [(z, section(*rud.cross(max(z, zHorn + 0.02)), *rud.cross(max(z, zHorn + 0.02)), tFin(z))) for z in tips(zHorn, zTop)]
     parts['Rudder'] = [(True, True, low), (True, False, horn)]
 
@@ -122,17 +142,26 @@ def getTail(xStep):
                                           for y in stb.stations(0.0, ySide - 0.02)])]
     yHorn = [cS['vEv'][1] - YC for cS in AcCntr.cntData['te'][1:]][0]
     yTip = elv.p[:, 1].max()
-    mid = [(y, section(xElv, elv.cross(np.clip(y, 0.01, yHorn - 0.02))[1], lead(y), xTe, T_STAB)) for y in elv.stations(0.0, yHorn)]
+    ys = elv.stations(0.0, yHorn)
+    rElv = max(section(xElv, xTe, lead(y), xTe, T_STAB)[0, 1] for y in ys)
+    mid = [(y, movable(xElv, rElv, elv.cross(np.clip(y, 0.01, yHorn - 0.02))[1], lead(y), xTe, T_STAB)) for y in ys]
     horn = [(y, section(*elv.cross(max(y, yHorn + 0.02)), *elv.cross(max(y, yHorn + 0.02)), ellipse(T_STAB, (y - yHorn)/(yTip - yHorn)))) for y in tips(yHorn, yTip)]
     parts['Elevator'] = [(False, True, mid), (False, False, horn)]
-    return parts, zD + 0.5*T_STAB
+    return parts, zD + 0.5*T_STAB, xRud + rRud, xElv + rElv
 
+
+# lines at the top of the macro
+ANGLES = '''ELEVATOR_ANGLE = 0.0      # degrees, trailing edge up if positive
+RUDDER_ANGLE   = 0.0      # degrees, trailing edge to the right if positive
+'''
+MAX_ELEVATOR, MAX_RUDDER = 25, 25      # up to these angles nothing touches
 
 TAIL = '''
 
 # tail surfaces: for each part (vertical, straight between the sections, sections). A section
 # is its station (z or y) and one side of the profile as points (x, half thickness)
 Z_STAB = @ZSTAB@      # center plane of stabilizer and elevator
+X_RUDDER, X_ELEVATOR = @HINGES@      # hinge lines
 TAIL = {
 @TAIL@}
 
@@ -163,12 +192,23 @@ def tailSurface(parts):
     return solids[0].multiFuse(solids[1:]) if len(solids) > 1 else solids[0]
 
 
+def turn(obj, p, axis, angle, name, limit):
+    # turn an object around the axis through p
+    if abs(angle) > limit:
+        print('WARNING: %s is larger than %g degrees, parts may touch each other' % (name, limit))
+    obj.Placement = App.Placement(App.Vector(0, 0, 0), App.Rotation(App.Vector(*axis), angle), p)
+
+
 def addTail():
     doc = App.ActiveDocument
     grp = doc.addObject('App::DocumentObjectGroup', 'Tail')
     for name, parts in TAIL.items():
         obj = doc.addObject('Part::Feature', name)
         obj.Shape = tailSurface(parts)
+        if 'Rudder' == name:
+            turn(obj, vec((X_RUDDER, 0, 0)), (0, 0, 1), RUDDER_ANGLE, 'RUDDER_ANGLE', @MAXR@)
+        elif 'Elevator' == name:
+            turn(obj, vec((X_ELEVATOR, 0, Z_STAB)), (0, -1, 0), ELEVATOR_ANGLE, 'ELEVATOR_ANGLE', @MAXE@)
         grp.addObject(obj)
         if App.GuiUp:
             obj.ViewObject.ShapeColor = (0.75, 0.78, 0.82) if name in ('Fin', 'Stabilizer') else (0.62, 0.66, 0.72)
@@ -182,7 +222,7 @@ addTail()
 
 def tailCode(skin):
     # the part of the macro that creates the tail surfaces
-    parts, zStab = getTail(skin.xStep)
+    parts, zStab, xRud, xElv = getTail(skin.xStep)
     txt = ''
     for name, prts in parts.items():
       txt += f'  {name!r}: [\n'
@@ -192,4 +232,8 @@ def tailCode(skin):
           txt += '      (%.6g, [' % s + ', '.join('(%.6g, %.4g)' % tuple(q) for q in p) + ']),\n'
         txt += '    ]),\n'
       txt += '  ],\n'
-    return TAIL.replace('@ZSTAB@', '%.6g' % zStab).replace('@TAIL@', txt)
+    rep = {'@HINGES@': '%.6g, %.6g' % (xRud, xElv), '@MAXR@': str(MAX_RUDDER), '@MAXE@': str(MAX_ELEVATOR)}
+    code = TAIL
+    for key, val in rep.items():
+      code = code.replace(key, val)
+    return code.replace('@ZSTAB@', '%.6g' % zStab).replace('@TAIL@', txt)

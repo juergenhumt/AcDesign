@@ -43,6 +43,8 @@ The contours `zf` (fin), `zr` (rudder), `ts` (stabilizer) and `te` (elevator wit
 
 `Ar76Complete.py` puts the wing, the struts, the landing gear, the propeller, the windscreen and the headrest pad on the fuselage. The wing is the project `ar76` of [FreeCADwing](https://github.com/juergenhumt/FreeCADwing). Its directory has to be next to the one of AcDesign, or change `WING_DIR` in the script. The script only reads the files of the wing. The position of the wing and the ends of the struts are at the top of the script, in mm of the real aircraft, those of the landing gear in `Ar76Gear.py`, of propeller, windscreen and pad in `Ar76Details.py`. The ailerons are cut out of the wing here, FreeCADwing only cuts its ribs for them. The pitch of the propeller and its direction of rotation are assumed. The wheel pants are separate objects. Hide them for the version without them.
 
+The control surfaces can be turned: set `ELEVATOR_ANGLE`, `RUDDER_ANGLE` and `AILERON_ANGLE` at the top of `Ar76_complete.FCMacro` and run it in FreeCAD (`Ar76_surf.FCMacro` has the first two). Their front edges are rounded around the hinge lines. Up to 25 degrees, for the ailerons up to 20 degrees, nothing touches. The scripts write 0 for all angles, for other values change them in `Ar76Tail.py` and `Ar76Complete.py`.
+
 ## Input files
 
 `;` separates items, `,` separates values in an item, `#` starts a comment line. Reading of frames stops at the first blank line. Angles are in degrees.

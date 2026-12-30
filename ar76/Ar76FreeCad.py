@@ -38,8 +38,9 @@ from Ar76Cockpit import OPEN, cockpitCode
 from Ar76Skin import Skin, getZ
 
 
-def mkMacro(suffix, code):
-    # writes the macro with contours, frames, cockpit and the additional code(skin)
+def mkMacro(suffix, code, angles=''):
+    # writes the macro with contours, frames, cockpit and the additional code(skin). angles are
+    # lines with settings for the top of the macro
     fName = HERE + '/' + 'Ar76'
 
     if not os.path.exists(os.path.join(HERE, REF)):
@@ -65,6 +66,9 @@ def mkMacro(suffix, code):
     if txt.count('SCALE  = 1.0 ') != 1:
       raise RuntimeError('SCALE not found in the macro')
     txt = txt.replace('SCALE  = 1.0 ', f'SCALE  = {MM_UNIT:.1f} ')
+    # behind the line with MIRROR
+    i = txt.index('\n', txt.index('\nMIRROR = ') + 1) + 1
+    txt = txt[:i] + angles + txt[i:]
     txt += cockpitCode(skin) + code(skin)
     with open(macName, 'w', encoding='utf-8') as outF:
       outF.write(txt)

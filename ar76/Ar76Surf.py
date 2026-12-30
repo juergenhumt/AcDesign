@@ -33,7 +33,7 @@ import numpy as np
 
 from Ar76FreeCad import mkMacro        # also adds the directory of the shared modules
 from Ar76Skin import cntrPnts, getZ, halfB
-from Ar76Tail import tailCode
+from Ar76Tail import ANGLES, tailCode
 
 SURF = '''
 
@@ -143,4 +143,4 @@ def surfCode(skin):
 
 
 if __name__ == "__main__":
-    mkMacro('_surf', lambda skin: surfCode(skin) + tailCode(skin) + FIT)
+    mkMacro('_surf', lambda skin: surfCode(skin) + tailCode(skin) + FIT, ANGLES)
