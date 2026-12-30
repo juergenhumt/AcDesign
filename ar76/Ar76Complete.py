@@ -42,6 +42,7 @@ from Ar76FreeCad import mkMacro        # also adds the directory of the shared m
 from Ar76Cntr import HERE, MM_UNIT
 from Ar76Details import detailCode
 from Ar76Engine import engineCode
+from Ar76Fabric import fabricCode
 from Ar76Gear import gearCode
 from Ar76Interior import interiorCode
 from Ar76Surf import FIT, surfCode
@@ -410,6 +411,6 @@ def completeCode(skin):
 
 
 if __name__ == "__main__":
-    mkMacro('_complete', lambda skin: surfCode(skin) + tailCode(skin) + completeCode(skin) + gearCode(skin) + detailCode(skin)
+    mkMacro('_complete', lambda skin: surfCode(skin) + fabricCode(skin) + tailCode(skin) + completeCode(skin) + gearCode(skin) + detailCode(skin)
             + engineCode(skin) + interiorCode(skin) + FIT,
             ANGLES + AILERON_ANGLE)

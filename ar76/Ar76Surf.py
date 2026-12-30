@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 Writes the FreeCAD macro Ar76_surf.FCMacro: contours, frames and cockpit of
-Ar76FreeCad plus the skin of the fuselage (Ar76Skin), the spinner and the tail
-surfaces (Ar76Tail).
+Ar76FreeCad plus the skin of the fuselage (Ar76Skin), the spinner, the fabric behind
+frame 5 with its battens (Ar76Fabric) and the tail surfaces (Ar76Tail).
 
 The macro puts smooth surfaces through the points of the skin and cuts out the
 cockpit with closed doors. The spinner is turned around its axis, which is inclined
@@ -32,6 +32,7 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 import numpy as np
 
 from Ar76FreeCad import mkMacro        # also adds the directory of the shared modules
+from Ar76Fabric import fabricCode
 from Ar76Skin import cntrPnts, getZ, halfB
 from Ar76Tail import ANGLES, tailCode
 
@@ -143,4 +144,4 @@ def surfCode(skin):
 
 
 if __name__ == "__main__":
-    mkMacro('_surf', lambda skin: surfCode(skin) + tailCode(skin) + FIT, ANGLES)
+    mkMacro('_surf', lambda skin: surfCode(skin) + fabricCode(skin) + tailCode(skin) + FIT, ANGLES)

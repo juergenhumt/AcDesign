@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Inside of the Arado Ar 76: framework of steel tubes, firewall, formers behind the cockpit,
-floor, seat with belts, instrument panel and controls.
+Inside of the Arado Ar 76: framework of steel tubes, firewall, floor, seat with belts, instrument panel and controls.
 
 The plan does not show any of this. Shapes and arrangement follow photos of the Ar 68 and of
 models of it, sizes are typical ones of the time. The positions of the framework are guessed.
@@ -39,15 +38,15 @@ from Ar76Details import skinZ
 from Ar76Skin import getZ
 
 # framework: x of the nodes of the upper and lower longerons. Nodes 1 to 3 are at the struts of
-# the wing, 4 is below the instrument panel, 5 behind the seat, the last one at the sternpost
-UPPER = [1838.0, 2277.0, 2786.0, 3088.0, 3862.0, 4420.0, 4980.0, 5540.0, 6100.0, 6740.0]
-LOWER = [1812.0, 2360.0, 2949.0, 3180.0, 3862.0, 4420.0, 4980.0, 5540.0, 6100.0, 6740.0]
+# the wing, 4 is below the instrument panel, 5 to 8 at the formers 6 to 9, the last one at the sternpost
+UPPER = [1838.0, 2277.0, 2786.0, 3088.0, 3862.0, 4576.0, 5290.0, 6055.0, 6740.0]
+LOWER = [1812.0, 2360.0, 2949.0, 3180.0, 3862.0, 4576.0, 5290.0, 6055.0, 6740.0]
 COCKPIT = 3                      # number of the bay with the seat (0 = first)
 FORK = (3560.0, 0.42)            # node of the brace beside the seat: x, fraction of the height
 Z_UPPER, Y_UPPER = 1609.0, 380.0          # height and largest half width of the upper longerons
 # lower longeron: height above the lower side of the fuselage at x
-LOW_ABOVE = [(1812.0, 190.0), (2949.0, 152.0), (3862.0, 112.0), (4980.0, 85.0), (6100.0, 55.0), (6740.0, 42.0)]
-CLEAR = 38.0                     # distance of the tubes from the skin
+LOW_ABOVE = [(1812.0, 190.0), (2949.0, 152.0), (3862.0, 122.0), (4576.0, 112.0), (5290.0, 100.0), (6055.0, 84.0), (6740.0, 70.0)]
+CLEAR = [(3088.0, 38.0), (3862.0, 58.0)]          # distance of the tubes from the skin at x, room for frames and battens
 D_LONG, D_POST, D_DIAG = 28.0, 22.0, 18.0          # diameters of longerons, posts and diagonals
 
 FLOOR = (2660.0, 3560.0, 285.0, 1032.0)          # x from, x to, half width, z of the upper side
@@ -70,7 +69,6 @@ INTERIOR = '''
 # inside: tubes (start, end, diameter)
 FRAMEWORK = @FRAMEWORK@
 # outlines in planes x = const (x, thickness, outer (y, z), inner (y, z) or None)
-FORMERS = @FORMERS@
 FIREWALL = @FIREWALL@
 PANEL = @PANEL@
 # x of the rear side of the panel, instruments (y, z, diameter, angle of the needle)
@@ -170,7 +168,7 @@ def addInterior():
     green, dark, metal = (0.50, 0.53, 0.46), (0.10, 0.10, 0.11), (0.62, 0.64, 0.66)
     comp = Part.makeCompound
     parts = [('Framework', comp([rod(*t) for t in FRAMEWORK]), green),
-             ('Formers', comp([sheet(*f) for f in FORMERS]), (0.72, 0.62, 0.45)), ('Firewall', sheet(*FIREWALL), metal)]
+             ('Firewall', sheet(*FIREWALL), metal)]
 
     x0, x1, w, z = FLOOR
     floor = []
@@ -243,6 +241,10 @@ addInterior()
 '''
 
 
+def clear(x):
+    return float(np.interp(x, *zip(*CLEAR)))
+
+
 class Frame:
     """ nodes of the framework, right side """
 
@@ -257,11 +259,11 @@ class Frame:
       return float(np.interp(z, p[:, 1], p[:, 0]))
 
     def upper(self, x):
-      return np.array([x, min(Y_UPPER, self.skinY(x, Z_UPPER) - CLEAR), Z_UPPER])
+      return np.array([x, min(Y_UPPER, self.skinY(x, Z_UPPER) - clear(x)), Z_UPPER])
 
     def lower(self, x):
       z = getZ('zl', x/MM_UNIT)*MM_UNIT + np.interp(x, *zip(*LOW_ABOVE))
-      return np.array([x, self.skinY(x, z) - CLEAR, z])
+      return np.array([x, self.skinY(x, z) - clear(x), z])
 
     def tubes(self):
       up, lo = [self.upper(x) for x in UPPER], [self.lower(x) for x in LOWER]
@@ -293,7 +295,7 @@ class Frame:
       # tubes below the seat
       for x in (SEAT[0] - 0.85*SEAT[3], SEAT[0] - 0.2*SEAT[3]):
         z = SEAT[1] - 0.5*D_POST
-        y = self.skinY(x, z) - CLEAR
+        y = self.skinY(x, z) - clear(x)
         cross.append((np.array([x, y, z]), np.array([x, -y, z]), D_POST))
       return side + [(mir(p), mir(q), d) for p, q, d in side] + cross
 
@@ -326,9 +328,6 @@ def interiorCode(skin):
     row = lambda ps: '[' + ', '.join(pnt(p) for p in ps) + ']'
     fr = Frame(skin)
     tubes = '[\n' + ''.join(f'  ({pnt(p)}, {pnt(q)}, {num(d)}),\n' for p, q, d in fr.tubes()) + ']'
-    # formers: at the nodes behind the cockpit
-    formers = '[\n' + ''.join(f'  ({num(x)}, {num(10.0)}, {row(fr.outline(x, 3.0))},\n   {row(fr.outline(x, 27.0))}),\n'
-                              for x in [q + 14 for q in UPPER[COCKPIT+1:-1]]) + ']'
     # firewall behind the cowling, inside of the step at the air outlet
     xW = 1792.0
     wall = [(y*0.86, 1330 + (z - 1330)*0.88) for y, z in fr.outline(xW, 0.0)]
@@ -339,8 +338,8 @@ def interiorCode(skin):
     top = [(np.sign(y)*min(abs(y), fr.skinY(PANEL_X, z) - 14), z) for y, z in top]
     panel = top + [(-yM, zM), (-yL, zM), (-yL, zL), (yL, zL), (yL, zM), (yM, zM)]
     x, z, w, d, h, a = SEAT
-    ySide = min(fr.skinY(q, z1) for q in (3290.0, 3560.0) for z1 in (1500.0, Z_UPPER)) - CLEAR - 0.5*D_LONG - 2
-    rep = {'@FRAMEWORK@': tubes, '@FORMERS@': formers, '@FIREWALL@': f'({num(xW)}, {num(4.0)}, {row(wall)})',
+    ySide = min(fr.skinY(q, z1) for q in (3290.0, 3560.0) for z1 in (1500.0, Z_UPPER)) - clear(3560.0) - 0.5*D_LONG - 2
+    rep = {'@FRAMEWORK@': tubes, '@FIREWALL@': f'({num(xW)}, {num(4.0)}, {row(wall)})',
            '@PANEL@': f'({num(PANEL_X - 4)}, {num(4.0)}, {row(panel)})',
            '@DIALS@': f'{num(PANEL_X)}, [' + ', '.join(f'({num(y)}, {num(z)}, {num(dd)}, {b:g})' for y, z, dd, b in DIALS) + ']',
            '@FLOOR@': pnt(FLOOR), '@PEDALS@': pnt((*PEDALS, FLOOR[3])), '@STICK@': pnt(STICK),

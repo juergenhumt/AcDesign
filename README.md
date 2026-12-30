@@ -35,6 +35,10 @@ The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplane
 
 The side view defines the opening: contour `zd` is the outline of the folding doors, `zu` passes through its first and last point. `Ar76Cockpit.py` puts both on the skin. The frames 11 and 12 in the cockpit are no formers of the plan, they were fitted to the skin. If the contours or the formers around them are changed they have to be adapted by hand.
 
+## Fabric of the Ar 76
+
+Behind frame 5 the fuselage is covered with fabric below the upper longeron. `Ar76Fabric.py` replaces the smooth skin there by ruled surfaces between the battens. These are the battens a, b and d of the plan, one without a letter on the lower side and one on the center line, 7 x 15 mm. Their outer edges lie on the outline of the plan, so the frames 5 to 10 are smaller by the height of the battens. The positions of the battens are at the top of the script.
+
 ## Tail surfaces of the Ar 76
 
 The contours `zf` (fin), `zr` (rudder), `ts` (stabilizer) and `te` (elevator with trim tab, both the right half) in `ar76/Ar76.csv` are the outlines. `Ar76Tail.py` makes solids from them with a symmetric NACA section, the thickness is entered at its top. The plan shows the tailplane enlarged for the flying model, the contours follow its dashed line "scale profile".
