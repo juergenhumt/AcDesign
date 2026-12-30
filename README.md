@@ -6,7 +6,8 @@ Python scripts that build fuselage contours, frames, battens and skins from text
 MPLBACKEND=Agg python3 AcFreeCad.py              # Corben Super Ace: Corben_zy90.FCMacro
 MPLBACKEND=Agg python3 leo_c301/LeoFreeCad.py    # LeO C.301: LeO_C301_01.FCMacro, contours, frames and battens
 MPLBACKEND=Agg python3 leo_c301/LeoSurf.py       # LeO C.301: LeO_C301_01_surf.FCMacro, the same with the skin
-MPLBACKEND=Agg python3 ar76/Ar76FreeCad.py       # Arado Ar 76: Ar76.FCMacro, contours and frames
+MPLBACKEND=Agg python3 ar76/Ar76FreeCad.py       # Arado Ar 76: Ar76.FCMacro, contours, frames and cockpit opening
+MPLBACKEND=Agg python3 ar76/Ar76Surf.py          # Arado Ar 76: Ar76_surf.FCMacro, the same with the skin
 ```
 
 Needs numpy, scipy and matplotlib. The macros are written to the folder of the airplane, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm (Ar 76: 6 mm, i.e. the size of the real aircraft), change `SCALE` at the top of the macro for another size.
@@ -17,7 +18,7 @@ Each airplane has its own folder with its input files, scripts, macros and drawi
 
 - `corben`: Corben Super Ace
 - `leo_c301`: autogiro LeO C.301
-- `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors. The skin, the wing and the tail are missing
+- `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors, and the skin. The wing and the tail are missing
 
 The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplanes. For a new one create a folder, put the input file there and enter both in the `__main__` block of `AcFrmCntr.py` and `AcFreeCad.py`.
 
@@ -27,9 +28,11 @@ The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplane
 
 `corben/CorbenSuperAce.csv` has the same contours and bulkheads for the plot of `CorbenCntr.py`, one unit is 4 mm of the real aircraft. The macro does not read it, so a change to the CSV only changes the plot.
 
-## Cockpit of the Ar 76
+## Skin and cockpit of the Ar 76
 
-The side view in `ar76/Ar76.csv` defines the opening: contour `zd` is the outline of the folding doors, `zu` passes through its first and last point. `Ar76Cockpit.py` puts both on the skin, which it interpolates between the formers 5 and 6. The frames 11 and 12 in the cockpit are no formers of the plan, they were fitted to the same skin. If `zd` or the formers 5 and 6 are changed they have to be adapted by hand.
+`Ar76Skin.py` interpolates the shape of the cross sections between the formers and scales them to the contours `y`, `zu` and `zl`, so the skin follows the contours and the frames 1 to 10 of `ar76/Ar76.csv`. `Ar76Surf.py` writes the macro that puts surfaces through these sections and cuts out the cockpit.
+
+The side view defines the opening: contour `zd` is the outline of the folding doors, `zu` passes through its first and last point. `Ar76Cockpit.py` puts both on the skin. The frames 11 and 12 in the cockpit are no formers of the plan, they were fitted to the skin. If the contours or the formers around them are changed they have to be adapted by hand.
 
 ## Input files
 
