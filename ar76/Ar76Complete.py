@@ -103,11 +103,17 @@ class Wing:
       from utilFCD2 import rdTipDat, rdWngDat
       import wngProject as wp
       wDir = os.path.join(WING_DIR, 'ar76', '')
-      prj = {key: val for k, key, val in rdKeys(wp, wDir + wp.SET_FILE)}
+      keys = list(rdKeys(wp, wDir + wp.SET_FILE))
+      prj = {key: val for k, key, val in keys}
+      spars = [wp.rdSpar(val) for k, key, val in keys if 'spar'==key]
       # depth of the aileron in % of the chord. The wing has only one
-      self.depth = wp.rdAileron(prj['aileron'])[2]
+      self.depthAil = wp.rdAileron(prj['aileron'])[2]
       inr, out = [rdWngDat(wDir + prj['datFlName'], j) for j in (0, 1)]
       self.sInr, self.sOut = inr[3], out[3]
+      # ribs and spars, used by Ar76WingFabric
+      self.nRib, self.ribThk = (int(inr[7]), int(out[7])), float(prj['ribThk'])
+      self.tipRib = wp.rdTipRib(prj['tipRib']) if 'tipRib' in prj else []
+      self.spars = [[p[1] for p in q[:2]] + q[2:] for q in spars]
       self.dihedral = [np.tan(np.radians(w[6])) for w in (inr, out)]
       self.sweep, self.wCtr = wp.rdSweep(prj['sweep'])
       p1, p2 = rdProfile(wDir + prj['prfl1Name']), rdProfile(wDir + prj['prfl2Name'])
@@ -159,7 +165,7 @@ class Wing:
       # upper and lower front edge of the aileron, its hinge line (x, y) and radius
       p = self.outer[0][1]
       j = int(np.argmin(p[:, 0]))
-      xU = (1 - self.depth/100)*p[0, 0]
+      xU = (1 - self.depthAil/100)*p[0, 0]
       xL = xU - AILERON_SLOPE
       vU = np.array([xU, np.interp(-xU, -p[:j+1, 0], p[:j+1, 1])])
       vL = np.array([xL, np.interp(xL, p[j:, 0], p[j:, 1])])
@@ -410,7 +416,11 @@ def completeCode(skin):
             .replace('@HINGE@', '[' + ', '.join(pnt(p) for p in wing.hinge()) + ']').replace('@MAXA@', str(MAX_AILERON)))
 
 
+def aircraft(skin):
+    # all parts of the macro behind contours and frames
+    return (surfCode(skin) + fabricCode(skin) + tailCode(skin) + completeCode(skin) + gearCode(skin) + detailCode(skin)
+            + engineCode(skin) + interiorCode(skin))
+
+
 if __name__ == "__main__":
-    mkMacro('_complete', lambda skin: surfCode(skin) + fabricCode(skin) + tailCode(skin) + completeCode(skin) + gearCode(skin) + detailCode(skin)
-            + engineCode(skin) + interiorCode(skin) + FIT,
-            ANGLES + AILERON_ANGLE)
+    mkMacro('_complete', lambda skin: aircraft(skin) + FIT, ANGLES + AILERON_ANGLE)
