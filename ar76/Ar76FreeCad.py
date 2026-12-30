@@ -32,10 +32,10 @@ import sys
 # the shared modules are in the directory above
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from AcCntr import AcCntr
-from AcFreeCad import getGeom, wrtMacro
+from AcFreeCad import getElems, getGeom, wrtMacro, yCenter
 from Ar76Cntr import HERE, MM_UNIT, REF, mkRef
 from Ar76Cockpit import OPEN, cockpitCode
-from Ar76Skin import Skin
+from Ar76Skin import Skin, getZ
 
 
 def mkMacro(suffix, code):
@@ -50,6 +50,10 @@ def mkMacro(suffix, code):
     # the frames in the cockpit are open at the top, without the line that closes them
     geom = [(grp, name, elems[1:] if 'Frames'==grp and int(name[1:].split('_')[0]) in OPEN else elems)
             for grp, name, elems in geom]
+    # outlines of stabilizer and elevator, in the plane of the platform they stand on
+    skin = Skin()
+    zD = getZ('zu', skin.xStep, True)
+    geom += [('TopView', name, getElems(name, lambda x, y: (x, y - yCenter(x), zD))) for name in ('ts', 'te')]
     for grp, name, elems in geom:
       print(f'{grp:9s} {name:10s} {len(elems):3d} elements')
 
@@ -61,7 +65,6 @@ def mkMacro(suffix, code):
     if txt.count('SCALE  = 1.0 ') != 1:
       raise RuntimeError('SCALE not found in the macro')
     txt = txt.replace('SCALE  = 1.0 ', f'SCALE  = {MM_UNIT:.1f} ')
-    skin = Skin()
     txt += cockpitCode(skin) + code(skin)
     with open(macName, 'w', encoding='utf-8') as outF:
       outF.write(txt)
