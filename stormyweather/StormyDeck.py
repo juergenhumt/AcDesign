@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """
 Deck of the yawl Stormy Weather with the cockpit, the deck house, the skylights, the fore
-hatch and the winches, for StormySurf.
+hatch, the winches, the main mast and the tiller, for StormySurf.
 
 The dimensions are measured in the deck plan and the elevation (sail plan) of the drawing
 ln_StormyWeather.jpg. Units and coordinates are those of the hull: x from the stern to the
-bow, y to port, z from the waterline. Not shown in the drawing and therefore assumed: the
-camber of the deck, the depth of the cockpit, the thickness of the walls and the height of
-the winches.
+bow, y to port, z from the waterline. The deck lies below the upper edge of the skin, which
+forms a low bulwark, see BULWARK. Not shown in the drawing and therefore assumed: the
+camber of the deck, the depth of the cockpit, the thickness of the walls, the height of
+the winches, the height of the extended sides of the deck house and that of the tiller.
 
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
@@ -30,22 +31,35 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 """
 
 import numpy as np
-from scipy.interpolate import make_interp_spline
+from scipy.interpolate import BSpline, PchipInterpolator, make_interp_spline
 
-from StormySkin import cntrPnts, line, params, splSurf, Z_REF
+from StormySkin import line, params, splSurf, Z_REF
 
 CAMBER = 6.6/158.0**2                  # assumed: 80 mm at the largest breadth, the same curve everywhere
+
+# height of the bulwark (x, height): distance of the edge of the deck from the contour zu. It is the
+# white line below the upper edge of the hull in the elevation, faint aft of x = 400
+BULWARK = [(0, 12.6), (100, 12.4), (160, 12.6), (220, 14.0), (280, 15.7), (340, 17.6), (400, 18.9), (460, 19.1), (580, 18.7),
+           (640, 18.1), (700, 17.8), (760, 17.8), (820, 18.3), (880, 19.0), (940, 19.8), (1000, 20.5), (1060, 21.0),
+           (1120, 21.3), (1240, 21.8), (1370, 22.4)]
 
 # measured, but see WALL, FLOOR and the heights of the hatches
 DIMS = dict(
     # deck house: x aft and in front, half breadth, height of the roof at the center line aft and
     # in front, height of the crown of the roof
     HOUSE=(401.0, 673.0, 76.0, 115.5, 114.0, 4.0),
+    # the sides of the house extend forward: x of the end, height of the upper edge at the house
+    # and at the end (assumed: like the edge of the roof)
+    SIDEEXT=(750.0, 110.0, 109.6),
+    # portholes in both sides of the house: x, radius of the glass and of the ring, thickness of the
+    # ring. They are half way between the deck and the edge of the roof (PORTZ)
+    PORTHOLES=[461.0, 529.0, 601.0],
+    PORTSIZE=(6.8, 8.5, 0.8),
     # on the roof: x, x, y, y, height above the roof: companionway, its sliding cover, starboard hatch
     HATCHES=[(398.5, 484.0, -20.3, 29.5, 1.5), (484.0, 571.0, -21.5, 30.5, 3.0), (538.0, 604.0, -75.0, -23.5, 2.5)],
     # cockpit well: x aft and in front, half breadths there
     WELL=(168.0, 344.5, 27.0, 30.0),
-    FLOOR=48.0,                                                  # assumed: 45 cm below the deck
+    FLOOR=33.0,                                                  # assumed: 45 cm below the deck
     # coaming: outer side (x, y) and upper edge (x, z) from aft to the deck house, thickness
     COAMING=[(108.0, 49.5), (150.0, 56.0), (200.0, 62.0), (250.0, 66.5), (300.0, 70.5), (350.0, 73.5), (401.0, 76.0)],
     COAMTOP=[(105.0, 88.5), (200.0, 87.3), (300.0, 88.0), (350.0, 89.7), (401.0, 93.0)],
@@ -55,18 +69,32 @@ DIMS = dict(
     WALL=2.5,                                                    # assumed: 30 mm
     # skylights: x aft and in front, half breadth, heights above the deck at the center line of the
     # sides and the ridge, half breadth of the ridge, x of the panes, y of the panes
-    SKYLIGHTS=[(720.0, 801.0, 37.5, 9.0, 14.0, 3.5, [(728.0, 757.0), (764.5, 792.5)], (11.0, 30.5)),
-               (950.0, 1004.5, 28.5, 5.5, 9.5, 3.2, [(955.5, 975.0), (980.0, 999.0)], (7.5, 24.5))],
+    SKYLIGHTS=[(720.0, 801.0, 37.5, 26.8, 31.8, 3.5, [(728.0, 757.0), (764.5, 792.5)], (11.0, 30.5)),
+               (950.0, 1004.5, 28.5, 25.7, 29.7, 3.2, [(955.5, 975.0), (980.0, 999.0)], (7.5, 24.5))],
     # fore hatch: x, x, half breadth, height above the deck, x and radius of the round glass
-    FOREHATCH=(1030.0, 1082.0, 26.5, 4.0, 1056.0, 6.5),
+    FOREHATCH=(1030.0, 1082.0, 26.5, 25.0, 1056.0, 6.5),
     # winches: x, y, radius of the base, on the deck and on the roof of the deck house
     WINCHES=[(269.0, 98.0, 6.3), (268.0, -91.0, 6.3), (436.0, 127.5, 5.2), (433.5, -127.0, 5.2)],
     ROOFWINCHES=[(411.0, 67.5, 6.3), (410.0, -67.0, 6.3), (441.0, 42.5, 6.3)],
     WINCHH=12.0,                                                 # assumed: 144 mm
     # capstan for the anchor chain: x, radius of the base and of the head, height
-    CAPSTAN=(1150.0, 13.0, 7.0, 16.0))
+    CAPSTAN=(1150.0, 13.0, 7.0, 37.0),
+    # main mast: x at the deck, rake (x per z), heights of the foot and the top, half sizes of the
+    # cross section, (height, factor for the cross section): taper
+    MAST=(899.0, -0.0385, -85.0, 1760.0, 11.75, 8.3, [(1130.0, 1.0), (1540.0, 0.55), (1760.0, 0.3)]),
+    # rail around the mast: x, x, y, y of the sides, width of the front part, lower and upper edge
+    # above the deck, x of the posts
+    RAIL=(877.0, 915.5, 11.0, 15.0, 3.0, 36.0, 39.0, (880.0, 912.0)),
+    # winches at the rail: x, y, radius, height, point of the rail where the arm begins, handle
+    MASTWINCHES=[(866.0, 38.0, 7.5, 12.0, (884.0, 13.0), True), (921.0, 21.0, 2.8, 6.0, (913.5, 13.0), False),
+                 (921.0, -20.5, 2.8, 6.0, (913.5, -13.0), False)],
+    # tiller: x, height, half width, half height; the heights are assumed
+    TILLER=[(171.5, 76.0, 5.3, 3.0), (195.0, 77.8, 4.8, 2.8), (225.0, 79.8, 4.1, 2.4), (265.0, 82.0, 2.9, 2.0), (305.0, 83.5, 1.9, 1.8)],
+    STOCK=3.2)                                                   # radius of the rudder stock (assumed)
 
 DECK = '''
+
+import math
 
 # deck with cockpit and deck house
 SURFS.update({
@@ -96,15 +124,15 @@ def roof(x0, x1, half, lift, low):
 
 def side(pnts, f):
     crv = Part.BSplineCurve()
-    crv.interpolate([vec((x, f*y, 60)) for x, y in pnts])
+    crv.interpolate([vec((x, f*y, 40)) for x, y in pnts])
     return crv.toShape()
 
 
 def coaming(f, below, above):
     t = COAMTHICK
     a, b = side(COAMING, f), side([(x, y - t) for x, y in COAMING], f)
-    ends = [Part.makeLine(vec((x, f*y, 60)), vec((x, f*(y - t), 60))) for x, y in (COAMING[0], COAMING[-1])]
-    return Part.Face(Part.Wire([a, ends[1], b, ends[0]])).extrude(vec((0, 0, 60))).cut(below).cut(above)
+    ends = [Part.makeLine(vec((x, f*y, 40)), vec((x, f*(y - t), 40))) for x, y in (COAMING[0], COAMING[-1])]
+    return Part.Face(Part.Wire([a, ends[1], b, ends[0]])).extrude(vec((0, 0, 80))).cut(below).cut(above)
 
 
 def ruled(prof, x0, x1, z, s):
@@ -136,7 +164,7 @@ def foreHatch(z, s, below):
     at = lambda x: z + s*(x - 0.5*(x0 + x1))
     slab = lambda x0, x1, b, h0, h1: ruled([(-b, h0), (b, h0), (b, h1), (-b, h1)], x0, x1, at(x0), s)
     frame = slab(x0 + 1, x1 - 1, b - 1, -20, h - 1.5).cut(slab(x0 + 1 + w, x1 - 1 - w, b - 1 - w, -21, h)).cut(below)
-    hole = Part.makeCylinder(SCALE*rg, SCALE*20, vec((xg, 0, z - 10)))
+    hole = Part.makeCylinder(SCALE*rg, SCALE*20, vec((xg, 0, z + h - 10)))
     glass = slab(x0, x1, b, h - 1.2, h - 0.4).common(hole)
     return frame.fuse(slab(x0, x1, b, h - 1.5, h).cut(hole)), glass
 
@@ -147,17 +175,85 @@ def turned(x, y, z, prof):
     return Part.Face(Part.makePolygon(p + p[:1])).revolve(vec((x, y, 0)), App.Vector(0, 0, 1), 360)
 
 
-def winch(x, y, z, r, support):
+def winch(x, y, z, r, support=None, h=WINCHH):
     # base, waisted drum and head with the socket for the handle
-    h = WINCHH
     prof = [(0, -4), (r, -4), (r, 0.14*h), (0.8*r, 0.2*h), (0.62*r, 0.35*h), (0.6*r, 0.65*h), (0.8*r, 0.82*h), (0.8*r, h),
             (0.2*r, h), (0.2*r, 0.75*h), (0, 0.75*h)]
+    if support is None:
+        prof = [(a, max(b, 0)) for a, b in prof[2:]]
+        return turned(x, y, z, [(0, 0), (r, 0)] + prof)
     return turned(x, y, z, prof).cut(support)
 
 
 def capstan(z, below):
     x, r, rh, h = CAPSTAN
     return turned(x, 0, z, [(0, -4), (r, -4), (r, 0.18*h), (0.75*r, 0.25*h), (0.42*r, 0.35*h), (0.4*r, 0.65*h), (rh, 0.85*h), (rh, h), (0, h)]).cut(below)
+
+
+def portholes():
+    # openings, rings and panes of the portholes on both sides
+    b = HOUSE[2]
+    rg, rr, t = PORTSIZE
+    disk = lambda x, z, r, f, y0, y1: Part.makeCylinder(SCALE*r, SCALE*(y1 - y0), vec((x, f*y0, z)), App.Vector(0, f, 0))
+    pos = [(x, z, f) for x, z in zip(PORTHOLES, PORTZ) for f in (1, -1)]
+    holes = [disk(x, z, rg, f, b - WALL - 1, b + t + 1) for x, z, f in pos]
+    rings = [disk(x, z, rr, f, b, b + t).cut(h) for (x, z, f), h in zip(pos, holes)]
+    return holes, rings, [disk(x, z, rg, f, b - 1.6, b - 1.0) for x, z, f in pos]
+
+
+def oval(x, y, z, a, b, n, upright):
+    # closed curve with the half axes a and b, n > 2: with flattened sides. It lies in the
+    # plane z = const. or, if upright, in the plane x = const.
+    pnts = []
+    for k in range(24):
+        c, s = math.cos(math.pi*k/12), math.sin(math.pi*k/12)
+        u = math.copysign(a*abs(c)**(2.0/n), c)
+        v = math.copysign(b*abs(s)**(2.0/n), s)
+        pnts.append(vec((x, y + u, z + v) if upright else (x + u, y + v, z)))
+    crv = Part.BSplineCurve()
+    crv.interpolate(pnts, PeriodicFlag=True)
+    return Part.Wire([crv.toShape()])
+
+
+def mast():
+    x, rake, z0, z1, a, b, taper = MAST
+    sec = lambda z, f: oval(x + rake*(z - MASTZ), 0, z, f*a, f*b, 3.0, False)
+    # the lower part has the same cross section everywhere
+    low = Part.makeLoft([sec(z0, 1.0), sec(taper[0][0], taper[0][1])], True, True)
+    return low.fuse([Part.makeLoft([sec(*p), sec(*q)], True, True) for p, q in zip(taper[:-1], taper[1:])])
+
+
+def bar(p, q, w, z0, z1):
+    # horizontal bar of the width w from p to q (x, y)
+    d = math.hypot(q[0] - p[0], q[1] - p[1])
+    nx, ny = -0.5*w*(q[1] - p[1])/d, 0.5*w*(q[0] - p[0])/d
+    return solid([(p[0] + nx, p[1] + ny, z0), (q[0] + nx, q[1] + ny, z0), (q[0] - nx, q[1] - ny, z0), (p[0] - nx, p[1] - ny, z0)], (0, 0, z1 - z0))
+
+
+def mastRail(below):
+    x0, x1, y0, y1, w, h0, h1, posts = RAIL
+    z0, z1 = MASTZ + h0, MASTZ + h1
+    parts = [box(x0, x1, y0, y1, z0, z1), box(x0, x1, -y1, -y0, z0, z1), box(x1 - w, x1, -y0, y0, z0, z1)]
+    for x in posts:
+        for y in (0.5*(y0 + y1), -0.5*(y0 + y1)):
+            parts.append(Part.makeCylinder(SCALE*1.4, SCALE*(z0 - MASTZ + 5), vec((x, y, MASTZ - 5))).cut(below))
+    drums = []
+    for x, y, r, h, p, handle in MASTWINCHES:
+        parts.append(bar(p, (x, y), min(3.5, 1.6*r), z0, z1).cut(Part.makeCylinder(SCALE*0.6*r, SCALE*20, vec((x, y, z0 - 5)))))
+        drums.append(winch(x, y, z1, r, h=h))
+        if handle:
+            drums.append(bar((x, y - 12.5), (x, y + 12.5), 2.5, z1 + h, z1 + h + 1.5))
+    return parts[0].fuse(parts[1:]), drums
+
+
+def tiller():
+    # tiller and rudder stock (x, z at the lower end and slope: STOCKLINE)
+    arm = Part.makeLoft([oval(x, 0, z, b, h, 2.6, True) for x, z, b, h in TILLER], True, False)
+    x0, z0, slope = STOCKLINE
+    z1 = TILLER[0][1] - 1.5
+    p, q = vec((x0, 0, z0)), vec((x0 + (z1 - z0)/slope, 0, z1))
+    stock = Part.makeCylinder(SCALE*STOCK, (q - p).Length, p, q - p)
+    return arm.fuse(stock), stock
 
 
 def addDeck():
@@ -168,7 +264,13 @@ def addDeck():
     under = mid.extrude(vec((0, 0, 60)))
 
     xA, xF, b, w = HOUSE[0], HOUSE[1], HOUSE[2], WALL
-    house = roof(xA, xF, b, 0, 62).cut(roof(xA + w, xF - w, b - w, -w, 61)).cut(below)
+    house = roof(xA, xF, b, 0, 40).cut(roof(xA + w, xF - w, b - w, -w, 39)).cut(below)
+    xE, zH, zE = SIDEEXT
+    ext = [solid([(xF - w, y, 40), (xE, y, 40), (xE, y, zE), (xF - w, y, zH - (zE - zH)*w/(xE - xF))], (0, w, 0)).cut(below) for y in (b - w, -b)]
+    house = house.fuse(ext).removeSplitter()
+    holes, rings, portGlass = portholes()
+    for h in holes:
+        house = house.cut(h)
     hatches = [box(x0, x1, y0, y1, 90, 130).common(roof(xA - 5, xF, b, h, 62)).cut(roof(xA, xF, b, 0, 62))
                for x0, x1, y0, y1, h in HATCHES]
     hatches = [h.common(box(x0, x1, y0, y1, 105, 130)) for h, (x0, x1, y0, y1, _) in zip(hatches, HATCHES)]
@@ -181,9 +283,9 @@ def addDeck():
     deck = [surface(n) for n in ('deckA', 'deckF')]
     if MIRROR:
         deck += [mirrored(s) for s in deck]
-    deck = join(deck, 'deck').cut(inner).cut(box(xA + w, xF - w, w - b, b - w, 62, 130))
+    deck = join(deck, 'deck').cut(inner).cut(box(xA + w, xF - w, w - b, b - w, 40, 130))
 
-    frames, glass = [], []
+    frames, glass = [], portGlass
     for sky, (z, s) in zip(SKYLIGHTS, SKYDECK):
         a, b = skylight(sky, z, s, below)
         frames.append(a)
@@ -192,11 +294,17 @@ def addDeck():
     glass.append(b)
     frames.append(a)
     for x0, x1, h in [k[:3] for k in SKYLIGHTS] + [(FOREHATCH[0] + 1, FOREHATCH[1] - 1, FOREHATCH[2] - 1)]:
-        deck = deck.cut(box(x0 + w, x1 - w, w - h, h - w, 62, 160))
+        deck = deck.cut(box(x0 + w, x1 - w, w - h, h - w, 40, 160))
     solidRoof = roof(xA, xF, HOUSE[2], 0, 62)
     winches = [winch(x, y, z, r, below) for (x, y, r), z in zip(WINCHES, WINCHZ)]
     winches += [winch(x, y, z, r, solidRoof) for (x, y, r), z in zip(ROOFWINCHES, ROOFWINCHZ)]
     winches.append(capstan(CAPSTANZ, below))
+    pole = mast()
+    deck = deck.cut(pole)
+    rail, drums = mastRail(below)
+    winches += drums
+    helm, stock = tiller()
+    well = well.cut(stock)
 
     top = Part.Face(Part.makePolygon([vec((x, -100, z)) for x, z in COAMTOP + [(401, 140), (105, 140), COAMTOP[0]]])).extrude(vec((0, 200, 0)))
     coam = [coaming(f, below, top) for f in (1, -1)]
@@ -204,10 +312,10 @@ def addDeck():
     xs, xe = COAMAFT
     (xa, ya), (xb, yb) = COAMING[:2]
     y = [ya + (yb - ya)*(x - xa)/(xb - xa) - 0.6*COAMTHICK for x in COAMAFT]
-    aft = solid([(xs, -y[0], 60), (xe, -y[1], 60), (xe, y[1], 60), (xs, y[0], 60)], (0, 0, 60)).cut(below).cut(top)
+    aft = solid([(xs, -y[0], 40), (xe, -y[1], 40), (xe, y[1], 40), (xs, y[0], 40)], (0, 0, 80)).cut(below).cut(top)
     coam = coam[0].fuse([aft, coam[1]])
     xs, xe, h, z = LOCKER
-    lid = box(xs, xe, -h, h, 60, 120).cut(below)
+    lid = box(xs, xe, -h, h, 40, 120).cut(below)
     lid = lid.cut(mid.translated(vec((0, 0, z))).extrude(vec((0, 0, 60))))
 
     for name, shape, color in (('Deck', deck, (0.80, 0.65, 0.42)), ('DeckHouse', house, (0.93, 0.93, 0.90)),
@@ -215,7 +323,10 @@ def addDeck():
                                ('CockpitWell', well, (0.80, 0.65, 0.42)), ('Coaming', coam, (0.55, 0.35, 0.2)),
                                ('Skylights', Part.makeCompound(frames[:-1]), (0.55, 0.35, 0.2)),
                                ('ForeHatch', frames[-1], (0.55, 0.35, 0.2)),
+                               ('Portholes', Part.makeCompound(rings), (0.75, 0.65, 0.40)),
                                ('Glass', Part.makeCompound(glass), (0.55, 0.75, 0.85)),
+                               ('MainMast', pole, (0.85, 0.68, 0.40)), ('MastRail', rail, (0.55, 0.35, 0.2)),
+                               ('Tiller', helm, (0.55, 0.35, 0.2)),
                                ('Winches', Part.makeCompound(winches), (0.75, 0.65, 0.40))):
         if not shape.isValid() or (name != 'Deck' and not shape.Solids):
             print('WARNING: %s is not valid' % name)
@@ -241,55 +352,98 @@ def camber(half, y):
     return CAMBER*(half**2 - y**2)
 
 
-def deckGrid(g):
+def deckLine(x):
+    # height of the edge of the deck in the side view
+    return line('zu', x, Z_REF) - PchipInterpolator(*np.array(BULWARK, float).T)(x)
+
+
+def section(surf, axis, t, n=400):
+    # points of a B-spline surface on the curve with the parameter t in the direction axis
+    p, k, m, d = surf
+    a, b = [np.repeat(k[i], m[i]) for i in (0, 1)]
+    if 0==axis:
+      return BSpline(b, BSpline(a, p, d[0])(t), d[1])(np.linspace(k[1][0], k[1][-1], n))
+    return BSpline(a, BSpline(b, np.moveaxis(p, 1, 0), d[1])(t), d[0])(np.linspace(k[0][0], k[0][-1], n))
+
+
+def crossing(p):
+    # point of the curve p (running downwards) at the height of the edge of the deck, None if it is above
+    d = p[:, 2] - deckLine(p[:, 0])
+    j = np.nonzero(d <= 0)[0]
+    if not len(j):
+      return None
+    j = max(j[0], 1)
+    return p[j-1] + d[j-1]/(d[j-1] - d[j])*(p[j] - p[j-1])
+
+
+def deckGrid(skin):
     # grid of the deck, port side: rows from the stern to the bow, each from the center line to
-    # the edge of the skin g. The first row is the upper edge of the transom
-    edge = np.concatenate([g['sideA'], g['sideF'][1:]])[:, 0]
-    first = g['transom'][0]
-    q = np.linspace(0, 1, len(first))
-    xF = edge[6, 0]                                              # frame 2, from here on the rows are straight
+    # the skin. The first row lies on the transom
+    srf = skin.surfaces()
+    edge = []
+    for a, b in (('sideA', 'keelA'), ('sideF', 'keelF')):
+      for t in srf[a][1][0][0 if 'sideA'==a else 1:]:
+        q = crossing(np.concatenate([section(srf[n], 0, t) for n in (a, b)]))
+        if q is not None:
+          edge.append(q)
+    # the bow: where the deck meets the stem
+    xs = np.linspace(edge[-1][0], skin.tip[0], 2000)
+    xB = xs[np.nonzero(skin.keelLine(xs) >= deckLine(xs))[0][0]]
+    edge = np.array([e for e in edge if e[0] < xB - 4])
+    f = np.array([0.4, 0.1])                                     # the skin is nearly flat there
+    x = xB - f*(xB - edge[-1, 0])
+    e = np.column_stack([x, 0*x, deckLine(x)])
+    for k in range(len(x)):
+      p = skin.section(x[k])
+      e[k, 1] = np.interp(-e[k, 2], -p[:, 2], p[:, 1])
+    edge = np.vstack([edge, e, [xB, 0.02, deckLine(xB)]])
+
+    q = np.linspace(0, 1, 17)
+    t = np.array([crossing(section(srf['transom'], 1, v)) for v in np.linspace(0, 1, 60)])
+    t[-1] = edge[0]
+    first = np.column_stack([np.interp(q, t[:, 1]/t[-1, 1], c) for c in t.T])
+    xF = skin.x[0]                                               # frame 2, from here on the rows are straight
     res = []
-    for x, y, z in edge:
-      f = np.clip((x - edge[0, 0])/(xF - edge[0, 0]), 0, 1)
-      xc = f*xF if f < 1 else x
+    fade = np.clip((edge[:, 0] - edge[0, 0])/(xF - edge[0, 0]), 0, 1)
+    for (x, y, z), f in zip(edge, fade):
+      xc = first[0, 0] + f*(xF - first[0, 0]) if f < 1 else x
       xs = xc + (x - xc)*q**3
-      p = np.column_stack([xs, y*q, line('zu', xs, Z_REF) + f*camber(y, y*q)])
-      p[:, 2] += (z - p[-1, 2])*q**2
-      res.append(p)
+      res.append(np.column_stack([xs, y*q, deckLine(xs) + f*camber(y, y*q)]))
     res = np.array(res)
     # the difference to the transom fades out
-    d = first - res[0]
-    f = np.clip((edge[:, 0] - edge[0, 0])/(xF - edge[0, 0]), 0, 1)
-    return res + ((1 - f)**2)[:, None, None]*d, edge
+    res += ((1 - fade)**2)[:, None, None]*(first - res[0])
+    res[:, -1] = edge
+    return res, edge
 
 
 def deckZ(edge, x, y):
-    # height of the deck, edge: upper edge of the skin
-    f = np.clip((x - edge[0, 0])/(edge[6, 0] - edge[0, 0]), 0, 1)
-    return line('zu', x, Z_REF) + f*camber(np.interp(x, edge[:, 0], edge[:, 1]), y)
+    # height of the deck
+    f = np.clip((x - edge[0, 0])/(117.5 - edge[0, 0]), 0, 1)
+    return deckLine(x) + f*camber(np.interp(x, edge[:, 0], edge[:, 1]), y)
 
 
-def heights(edge):
+def heights(edge, skin):
     # height of the deck or the roof at the positions of the fittings, for the macro
     def mid(x0, x1):
       z0, z1 = deckZ(edge, np.array([x0, x1]), 0.0)
       return round(float(deckZ(edge, 0.5*(x0 + x1), 0.0)), 3), round(float((z1 - z0)/(x1 - x0)), 5)
     xA, xF, b, zA, zF, crown = DIMS['HOUSE']
-    return dict(SKYDECK=[mid(*k[:2]) for k in DIMS['SKYLIGHTS']], HATCHDECK=mid(*DIMS['FOREHATCH'][:2]),
+    edgeZ = lambda x: zA + (zF - zA)*(x - xA)/(xF - xA) - crown
+    return dict(PORTZ=[round(0.5*float(deckZ(edge, x, b) + edgeZ(x)), 3) for x in DIMS['PORTHOLES']],
+                SKYDECK=[mid(*k[:2]) for k in DIMS['SKYLIGHTS']], HATCHDECK=mid(*DIMS['FOREHATCH'][:2]),
                 WINCHZ=[round(float(deckZ(edge, x, y)), 3) for x, y, _ in DIMS['WINCHES']],
                 ROOFWINCHZ=[round(zA + (zF - zA)*(x - xA)/(xF - xA) - crown*(y/b)**2, 3) for x, y, _ in DIMS['ROOFWINCHES']],
+                # rudder stock: it begins just above the skin
+                STOCKLINE=(round(float(skin.xStock) - 5, 3), round(float(np.interp(skin.xStock, *skin.zr.T)) - 5*skin.r, 3), round(float(skin.r), 5)),
+                MASTZ=round(float(deckZ(edge, DIMS['MAST'][0], 0.0)), 3),
                 CAPSTANZ=round(float(deckZ(edge, DIMS['CAPSTAN'][0], 0.0)), 3))
 
 
 def deckSurfaces(skin):
-    g = skin.grids()
-    deck, edge = deckGrid(g)
-    side = np.concatenate([g['sideA'], g['sideF'][1:]])
-    n = len(g['sideA']) - 1
-    # same parameters and tangents as the skin and the transom, i.e. exactly the same edges
-    u, v = params(side, 0), params(g['transom'], 1)
+    deck, edge = deckGrid(skin)
+    n = int(np.argmin(np.abs(edge[:, 0] - skin.xPost)))
+    u, v = params(deck, 0), params(deck, 1)
     dS = make_interp_spline(u, deck, k=3).derivative()(u[n])
-    dS[-1] = make_interp_spline(u, side[:, 0], k=3).derivative()(u[n])
     # surface over the whole breadth with a slightly lower position, it cuts off the walls
     xs, ys = np.linspace(85, 1200, 80), np.linspace(-140, 140, 9)
     x, y = np.meshgrid(xs, ys, indexing='ij')
@@ -301,5 +455,5 @@ def deckSurfaces(skin):
 def deckCode(skin, surfText):
     # the part of the macro that creates the deck
     surfs, edge = deckSurfaces(skin)
-    dims = ''.join(f'{k} = {v!r}\n' for k, v in dict(DIMS, **heights(edge)).items())
+    dims = ''.join(f'{k} = {v!r}\n' for k, v in dict(DIMS, **heights(edge, skin)).items())
     return DECK.replace('@SURFS@', surfText(surfs)).replace('@DIMS@', dims)
