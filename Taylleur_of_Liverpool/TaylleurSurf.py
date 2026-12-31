@@ -3,7 +3,7 @@
 """
 Writes Taylleur_of_Liverpool_skin.FCMacro: contours and frames of the ship
 Tayleur of Liverpool like TaylleurFreeCad.py, with the skin of the hull, the
-keel with stem and sternpost, and the rudder.
+keel with stem and sternpost, the rudder, the decks and the bulkheads.
 
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
@@ -26,6 +26,7 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 """
 
 from TaylleurFreeCad import mkMacro        # also adds the directory of the shared modules
+from TaylleurDeck import deckCode
 from TaylleurSkin import HALF, RUDDER, Skin
 
 SURF = '''
@@ -57,6 +58,16 @@ def mirrored(shape):
     return shape.mirror(App.Vector(0, 0, 0), App.Vector(0, 1, 0))
 
 
+def join(shapes, name):
+    faces = [f for s in shapes for f in s.Faces]
+    shell = Part.makeCompound(faces)
+    shell.sewShape()
+    if not shell.isValid() or len(shell.Faces) != len(faces) or len(shell.Shells) != 1:
+        print('WARNING: the parts of the %s are not joined correctly' % name)
+        return Part.makeCompound(faces)
+    return shell.Shells[0]
+
+
 def skin():
     faces = [surface(name) for name in SURFS if not name.startswith('stern')]
     if MIRROR:
@@ -64,13 +75,7 @@ def skin():
         a, b = [vec(p) for p in SURFS['poopRail'][0][-1]]
         tip = Part.Face(Part.makePolygon([a, b, App.Vector(b.x, -b.y, b.z), a]))
         faces += [mirrored(f) for f in faces] + [surface(name) for name in SURFS if name.startswith('stern')] + [tip]
-    faces = [f for s in faces for f in s.Faces]
-    shell = Part.makeCompound(faces)
-    shell.sewShape()
-    if not shell.isValid() or len(shell.Faces) != len(faces) or len(shell.Shells) != 1:
-        print('WARNING: the parts of the skin are not joined correctly')
-        return Part.makeCompound(faces)
-    return shell.Shells[0]
+    return join(faces, 'skin')
 
 
 def plate(outline, half):
@@ -118,14 +123,15 @@ def surfText(surfs):
 
 
 def surfCode():
-    # the part of the macro that creates the skin
+    # the part of the macro that creates the skin and the decks
     skin = Skin()
     lines = lambda outline: ''.join('  [' + ', '.join('(%.6f, %.6f)' % tuple(p) for p in c) + '],\n' for c in outline)
+    surfs = skin.surfaces()
     txt = SURF
-    for key, val in (('@SURFS@', surfText(skin.surfaces())), ('@KEEL@', lines(skin.keelOutline())), ('@HALF@', str(HALF)),
+    for key, val in (('@SURFS@', surfText(surfs)), ('@KEEL@', lines(skin.keelOutline())), ('@HALF@', str(HALF)),
                      ('@RUDDER@', lines(skin.rudderOutline())), ('@THICK@', str(RUDDER))):
       txt = txt.replace(key, val)
-    return txt
+    return txt + deckCode(surfs, surfText)
 
 
 if __name__ == "__main__":
