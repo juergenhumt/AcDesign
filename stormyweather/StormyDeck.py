@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 Deck of the yawl Stormy Weather with the cockpit, the deck house, the skylights, the fore
-hatch, the winches, the main mast and the tiller, for StormySurf.
+hatch, the winches, both masts with their booms, the cap rail and the tiller, for StormySurf.
 
 The dimensions are measured in the deck plan and the elevation (sail plan) of the drawing
 ln_StormyWeather.jpg. Units and coordinates are those of the hull: x from the stern to the
@@ -33,6 +33,7 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 import numpy as np
 from scipy.interpolate import BSpline, PchipInterpolator, make_interp_spline
 
+from StormyCntr import YC
 from StormySkin import line, params, splSurf, Z_REF
 
 CAMBER = 6.6/158.0**2                  # assumed: 80 mm at the largest breadth, the same curve everywhere
@@ -42,6 +43,17 @@ CAMBER = 6.6/158.0**2                  # assumed: 80 mm at the largest breadth, 
 BULWARK = [(0, 12.6), (100, 12.4), (160, 12.6), (220, 14.0), (280, 15.7), (340, 17.6), (400, 18.9), (460, 19.1), (580, 18.7),
            (640, 18.1), (700, 17.8), (760, 17.8), (820, 18.3), (880, 19.0), (940, 19.8), (1000, 20.5), (1060, 21.0),
            (1120, 21.3), (1240, 21.8), (1370, 22.4)]
+
+# cap rail on the bulwark: distances of its outer and inner edge from the contour y (x, distance), mean
+# values of both sides. It is wider at the shrouds of both masts
+CAPOUT = [(21, 3.6), (100, 4.0), (200, 4.2), (400, 4.0), (500, 4.0), (600, 4.7), (680, 4.9), (760, 4.0), (830, 3.2),
+          (900, 2.7), (1000, 2.2), (1100, 1.7), (1200, 1.1), (1300, 0.8), (1369, 0.6)]
+CAPIN = [(40, 4.0), (94, 4.0), (100, 6.5), (109, 12.8), (169, 12.8), (177, 6.5), (185, 3.2), (300, 2.9), (480, 2.9), (600, 2.3),
+         (650, 2.3), (720, 2.8), (780, 3.7), (841, 4.6), (848, 9.0), (857, 15.0), (932, 15.5), (940, 9.0), (948, 5.9),
+         (1000, 5.7), (1100, 5.8), (1200, 6.3), (1300, 7.0), (1350, 7.2)]
+CAPSTERN = [(10.5, 0.0), (11.5, 15.0), (14.0, 28.0), (18.7, 39.0), (24.0, 46.0), (31.0, 50.8)]  # inner edge aft (x, y)
+CAPBOW = 1347.0                        # in front of it the rail covers the whole breadth
+CAPTHICK = 2.5                         # assumed: 30 mm
 
 # measured, but see WALL, FLOOR and the heights of the hatches
 DIMS = dict(
@@ -82,6 +94,11 @@ DIMS = dict(
     # main mast: x at the deck, rake (x per z), heights of the foot and the top, half sizes of the
     # cross section, (height, factor for the cross section): taper
     MAST=(899.0, -0.0385, -85.0, 1760.0, 11.75, 8.3, [(1130.0, 1.0), (1540.0, 0.55), (1760.0, 0.3)]),
+    MIZZEN=(134.2, -0.029, 36.0, 846.0, 6.2, 5.0, [(640.0, 1.0), (800.0, 0.6), (846.0, 0.4)]),
+    # booms: length from the center of the mast to the aft end, heights at the mast and aft, half
+    # height, half breadth (that of the main boom is assumed)
+    MAINBOOM=(644.0, 223.0, 223.0, 6.2, 5.0),
+    MIZZENBOOM=(254.0, 191.0, 190.0, 4.7, 4.2),
     # rail around the mast: x, x, y, y of the sides, width of the front part, lower and upper edge
     # above the deck, x of the posts
     RAIL=(877.0, 915.5, 11.0, 15.0, 3.0, 36.0, 39.0, (880.0, 912.0)),
@@ -215,12 +232,43 @@ def oval(x, y, z, a, b, n, upright):
     return Part.Wire([crv.toShape()])
 
 
-def mast():
-    x, rake, z0, z1, a, b, taper = MAST
-    sec = lambda z, f: oval(x + rake*(z - MASTZ), 0, z, f*a, f*b, 3.0, False)
+def mast(dims, deckZ, n):
+    x, rake, z0, z1, a, b, taper = dims
+    sec = lambda z, f: oval(x + rake*(z - deckZ), 0, z, f*a, f*b, n, False)
     # the lower part has the same cross section everywhere
     low = Part.makeLoft([sec(z0, 1.0), sec(taper[0][0], taper[0][1])], True, True)
     return low.fuse([Part.makeLoft([sec(*p), sec(*q)], True, True) for p, q in zip(taper[:-1], taper[1:])])
+
+
+def boom(dims, mastDims, deckZ, pole):
+    # boom with the gooseneck at the mast, thinner towards both ends
+    length, zF, zA, h, b = dims
+    xM = mastDims[0] + mastDims[1]*(zF - deckZ)
+    x1, x0 = xM - mastDims[4] - 4.0, xM - length
+    at = lambda f: (x0 + f*(x1 - x0), zA + f*(zF - zA))
+    body = Part.makeLoft([oval(at(f)[0], 0, at(f)[1], g*b, g*h, 2.3, True)
+                          for f, g in ((0.0, 0.75), (0.25, 0.93), (0.5, 1.0), (0.75, 0.97), (1.0, 0.85))], True, False)
+    neck = Part.makeCylinder(SCALE*1.6, SCALE*(xM - x1 + 4), vec((x1 - 4, 0, zF)), App.Vector(1, 0, 0))
+    return body.fuse(neck).cut(pole)
+
+
+def strip(name):
+    # solid with four long sides (surfaces) and flat ends
+    sides = [surface('%s%d' % (name, k)) for k in range(4)]
+    ends = []
+    for u in (0, -1):
+        p = [vec(SURFS['%s%d' % (name, k)][0][u][0]) for k in range(4)]
+        ends.append(Part.Face(Part.makePolygon(p + p[:1])))
+    shell = join(sides + ends, name)
+    solid = Part.Solid(shell)
+    if solid.Volume < 0:
+        solid.reverse()
+    return solid
+
+
+def capRail():
+    half = [strip('capSide'), strip('capBow')]
+    return half[0].fuse([half[1]] + [mirrored(s) for s in half])
 
 
 def bar(p, q, w, z0, z1):
@@ -299,8 +347,9 @@ def addDeck():
     winches = [winch(x, y, z, r, below) for (x, y, r), z in zip(WINCHES, WINCHZ)]
     winches += [winch(x, y, z, r, solidRoof) for (x, y, r), z in zip(ROOFWINCHES, ROOFWINCHZ)]
     winches.append(capstan(CAPSTANZ, below))
-    pole = mast()
-    deck = deck.cut(pole)
+    pole, mizzen = mast(MAST, MASTZ, 3.0), mast(MIZZEN, MIZZENZ, 2.3)
+    deck = deck.cut(pole).cut(mizzen)
+    booms = [boom(MAINBOOM, MAST, MASTZ, pole), boom(MIZZENBOOM, MIZZEN, MIZZENZ, mizzen)]
     rail, drums = mastRail(below)
     winches += drums
     helm, stock = tiller()
@@ -325,7 +374,10 @@ def addDeck():
                                ('ForeHatch', frames[-1], (0.55, 0.35, 0.2)),
                                ('Portholes', Part.makeCompound(rings), (0.75, 0.65, 0.40)),
                                ('Glass', Part.makeCompound(glass), (0.55, 0.75, 0.85)),
-                               ('MainMast', pole, (0.85, 0.68, 0.40)), ('MastRail', rail, (0.55, 0.35, 0.2)),
+                               ('CapRail', capRail(), (0.55, 0.35, 0.2)), ('MainMast', pole, (0.85, 0.68, 0.40)),
+                               ('MizzenMast', mizzen, (0.85, 0.68, 0.40)), ('MainBoom', booms[0], (0.85, 0.68, 0.40)),
+                               ('MizzenBoom', booms[1], (0.85, 0.68, 0.40)),
+                               ('MastRail', rail, (0.55, 0.35, 0.2)),
                                ('Tiller', helm, (0.55, 0.35, 0.2)),
                                ('Winches', Part.makeCompound(winches), (0.75, 0.65, 0.40))):
         if not shape.isValid() or (name != 'Deck' and not shape.Solids):
@@ -436,7 +488,50 @@ def heights(edge, skin):
                 # rudder stock: it begins just above the skin
                 STOCKLINE=(round(float(skin.xStock) - 5, 3), round(float(np.interp(skin.xStock, *skin.zr.T)) - 5*skin.r, 3), round(float(skin.r), 5)),
                 MASTZ=round(float(deckZ(edge, DIMS['MAST'][0], 0.0)), 3),
+                MIZZENZ=round(float(deckZ(edge, DIMS['MIZZEN'][0], 0.0)), 3),
                 CAPSTANZ=round(float(deckZ(edge, DIMS['CAPSTAN'][0], 0.0)), 3))
+
+
+def capRail(skin):
+    # surfaces of the cap rail, port side: the part up to CAPBOW and the solid one in front of it
+    g = skin.grids()
+    height = lambda x: line('zu', x, Z_REF)
+    def resample(p, n):
+      s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+      return np.column_stack([np.interp(np.linspace(0, s[-1], n), s, c) for c in p.T])
+    def strips(name, out, inn):
+      # out, inn: edges (x, y) with the same number of points
+      a, b = [np.column_stack([p, height(p[:, 0])]) for p in (out, inn)]
+      up = np.array([0, 0, CAPTHICK])
+      curves = [a, a + up, b + up, b]
+      t = np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(a, axis=0), axis=1), np.linalg.norm(np.diff(b, axis=0), axis=1)))]
+      spl = [make_interp_spline(t/t[-1], c, k=3) for c in curves]
+      k, m = np.unique(spl[0].t, return_counts=True)
+      return {f'{name}{i}': (np.stack([spl[i].c, spl[(i+1) % 4].c], axis=1), [k, np.array([0.0, 1.0])], [m, np.array([2, 2])], [3, 1])
+              for i in range(4)}
+    table = lambda d, x: PchipInterpolator(*np.array(d, float).T)(x)
+    # around the stern: the edge of the transom, moved outwards
+    xS = CAPIN[0][0]
+    t = g['transom'][0][:, :2]
+    x = np.linspace(t[-1, 0], xS, 12)
+    base = resample(np.vstack([make_interp_spline(params(g['transom'], 1), t, k=3)(np.linspace(0, 1, 80)), np.column_stack([x, line('y', x, YC)])[1:]]), 200)
+    d = np.gradient(base, axis=0)
+    nrm = np.column_stack([-d[:, 1], d[:, 0]])/np.hypot(*d.T)[:, None]
+    nrm[0] = [-1, 0]
+    # 12 mm at the center line, further forward like CAPOUT
+    w = np.interp(base[:, 1], [0, 25, base[-1, 1]], [1.0, 1.4, float(table(CAPOUT, xS))])
+    aft = resample(base + w[:, None]*nrm, 40)
+    inn = np.array(CAPSTERN + [(xS, line('y', xS, YC) - CAPIN[0][1])])
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(inn, axis=0).T))]
+    inn = resample(PchipInterpolator(s, inn)(np.linspace(0, s[-1], 200)), 40)
+    x = np.r_[np.arange(xS + 3, 190, 3), np.arange(190, 830, 12), np.arange(830, 955, 3), np.arange(960, CAPBOW - 5, 12), CAPBOW]
+    y = line('y', x, YC)
+    n = len(aft)
+    aft[-1] = [xS, line('y', xS, YC) + table(CAPOUT, xS)]
+    res = strips('capSide', np.vstack([aft, np.column_stack([x, y + table(CAPOUT, x)])]), np.vstack([inn, np.column_stack([x, y - table(CAPIN, x)])]))
+    x = np.linspace(CAPBOW, skin.tip[0], 8)
+    res.update(strips('capBow', np.column_stack([x, line('y', x, YC) + table(CAPOUT, x)]), np.column_stack([x, 0*x])))
+    return res
 
 
 def deckSurfaces(skin):
@@ -448,7 +543,7 @@ def deckSurfaces(skin):
     xs, ys = np.linspace(85, 1200, 80), np.linspace(-140, 140, 9)
     x, y = np.meshgrid(xs, ys, indexing='ij')
     mid = np.stack([x, y, deckZ(edge, x, y) - 0.3], axis=2)
-    return {'deckA': splSurf(deck[:n+1], u[:n+1], v, None, dS), 'deckF': splSurf(deck[n:], u[n:], v, dS),
+    return {**capRail(skin), 'deckA': splSurf(deck[:n+1], u[:n+1], v, None, dS), 'deckF': splSurf(deck[n:], u[n:], v, dS),
             'deckMid': splSurf(mid, params(mid, 0), params(mid, 1))}, edge
 
 
