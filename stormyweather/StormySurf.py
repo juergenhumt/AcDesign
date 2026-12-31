@@ -3,7 +3,7 @@
 """
 Writes the FreeCAD macro StormyWeather_surf.FCMacro: contours and frames of
 StormyFreeCad plus the skin of the hull with the transom and the rudder (StormySkin)
-and the deck with the cockpit and the deck house (StormyDeck).
+and the deck with the cockpit, the deck house and the fittings (StormyDeck).
 
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 

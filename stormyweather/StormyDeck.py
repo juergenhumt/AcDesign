@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-Deck of the yawl Stormy Weather with the cockpit and the deck house, for StormySurf.
+Deck of the yawl Stormy Weather with the cockpit, the deck house, the skylights, the fore
+hatch and the winches, for StormySurf.
 
 The dimensions are measured in the deck plan and the elevation (sail plan) of the drawing
 ln_StormyWeather.jpg. Units and coordinates are those of the hull: x from the stern to the
 bow, y to port, z from the waterline. Not shown in the drawing and therefore assumed: the
-camber of the deck, the depth of the cockpit and the thickness of the walls.
+camber of the deck, the depth of the cockpit, the thickness of the walls and the height of
+the winches.
 
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
@@ -50,7 +52,19 @@ DIMS = dict(
     COAMTHICK=2.7,
     COAMAFT=(120.5, 123.2),                                      # transverse coaming
     LOCKER=(95.0, 120.5, 21.5, 2.5),                             # hatch behind it: x, x, half breadth, height
-    WALL=2.5)                                                    # assumed: 30 mm
+    WALL=2.5,                                                    # assumed: 30 mm
+    # skylights: x aft and in front, half breadth, heights above the deck at the center line of the
+    # sides and the ridge, half breadth of the ridge, x of the panes, y of the panes
+    SKYLIGHTS=[(720.0, 801.0, 37.5, 9.0, 14.0, 3.5, [(728.0, 757.0), (764.5, 792.5)], (11.0, 30.5)),
+               (950.0, 1004.5, 28.5, 5.5, 9.5, 3.2, [(955.5, 975.0), (980.0, 999.0)], (7.5, 24.5))],
+    # fore hatch: x, x, half breadth, height above the deck, x and radius of the round glass
+    FOREHATCH=(1030.0, 1082.0, 26.5, 4.0, 1056.0, 6.5),
+    # winches: x, y, radius of the base, on the deck and on the roof of the deck house
+    WINCHES=[(269.0, 98.0, 6.3), (268.0, -91.0, 6.3), (436.0, 127.5, 5.2), (433.5, -127.0, 5.2)],
+    ROOFWINCHES=[(411.0, 67.5, 6.3), (410.0, -67.0, 6.3), (441.0, 42.5, 6.3)],
+    WINCHH=12.0,                                                 # assumed: 144 mm
+    # capstan for the anchor chain: x, radius of the base and of the head, height
+    CAPSTAN=(1150.0, 13.0, 7.0, 16.0))
 
 DECK = '''
 
@@ -93,6 +107,59 @@ def coaming(f, below, above):
     return Part.Face(Part.Wire([a, ends[1], b, ends[0]])).extrude(vec((0, 0, 60))).cut(below).cut(above)
 
 
+def ruled(prof, x0, x1, z, s):
+    # body with the cross section prof (y, z above the deck) from x0 to x1, parallel to the
+    # deck: height z at x0, slope s
+    return solid([(x0, y, z + h) for y, h in prof], (x1 - x0, 0, s*(x1 - x0)))
+
+
+def skylight(sky, z, s, below):
+    # frame and panes of a skylight. z: height of the deck in the middle, s: slope
+    x0, x1, b, hs, hr, br, xPane, (y0, y1) = sky
+    w, t = WALL, 1.5
+    at = lambda x: z + s*(x - 0.5*(x0 + x1))
+    prof = lambda b, d: [(-b, -20), (b, -20), (b, hs - d), (br, hr - d), (-br, hr - d), (-b, hs - d)]
+    frame = ruled(prof(b, 0), x0, x1, at(x0), s).cut(ruled(prof(b - w, t), x0 + w, x1 - w, at(x0 + w), s)).cut(below)
+    top = lambda y: hs + (hr - hs)*(b - y)/(b - br)              # height of the inclined top
+    panes = []
+    for xa, xe in xPane:
+        for f in (1, -1):
+            body = lambda dl, dh: ruled([(f*y0, top(y0) + dl), (f*y1, top(y1) + dl), (f*y1, top(y1) + dh), (f*y0, top(y0) + dh)], xa, xe, at(xa), s)
+            frame = frame.cut(body(-4, 4))
+            panes.append(body(-1.1, -0.5))
+    return frame, panes
+
+
+def foreHatch(z, s, below):
+    x0, x1, b, h, xg, rg = FOREHATCH
+    w = WALL
+    at = lambda x: z + s*(x - 0.5*(x0 + x1))
+    slab = lambda x0, x1, b, h0, h1: ruled([(-b, h0), (b, h0), (b, h1), (-b, h1)], x0, x1, at(x0), s)
+    frame = slab(x0 + 1, x1 - 1, b - 1, -20, h - 1.5).cut(slab(x0 + 1 + w, x1 - 1 - w, b - 1 - w, -21, h)).cut(below)
+    hole = Part.makeCylinder(SCALE*rg, SCALE*20, vec((xg, 0, z - 10)))
+    glass = slab(x0, x1, b, h - 1.2, h - 0.4).common(hole)
+    return frame.fuse(slab(x0, x1, b, h - 1.5, h).cut(hole)), glass
+
+
+def turned(x, y, z, prof):
+    # body of revolution, prof: radius and height
+    p = [vec((x + a, y, z + h)) for a, h in prof]
+    return Part.Face(Part.makePolygon(p + p[:1])).revolve(vec((x, y, 0)), App.Vector(0, 0, 1), 360)
+
+
+def winch(x, y, z, r, support):
+    # base, waisted drum and head with the socket for the handle
+    h = WINCHH
+    prof = [(0, -4), (r, -4), (r, 0.14*h), (0.8*r, 0.2*h), (0.62*r, 0.35*h), (0.6*r, 0.65*h), (0.8*r, 0.82*h), (0.8*r, h),
+            (0.2*r, h), (0.2*r, 0.75*h), (0, 0.75*h)]
+    return turned(x, y, z, prof).cut(support)
+
+
+def capstan(z, below):
+    x, r, rh, h = CAPSTAN
+    return turned(x, 0, z, [(0, -4), (r, -4), (r, 0.18*h), (0.75*r, 0.25*h), (0.42*r, 0.35*h), (0.4*r, 0.65*h), (rh, 0.85*h), (rh, h), (0, h)]).cut(below)
+
+
 def addDeck():
     doc = App.ActiveDocument
     # the walls stand on the deck: everything below it is cut off
@@ -116,6 +183,21 @@ def addDeck():
         deck += [mirrored(s) for s in deck]
     deck = join(deck, 'deck').cut(inner).cut(box(xA + w, xF - w, w - b, b - w, 62, 130))
 
+    frames, glass = [], []
+    for sky, (z, s) in zip(SKYLIGHTS, SKYDECK):
+        a, b = skylight(sky, z, s, below)
+        frames.append(a)
+        glass += b
+    a, b = foreHatch(*HATCHDECK, below)
+    glass.append(b)
+    frames.append(a)
+    for x0, x1, h in [k[:3] for k in SKYLIGHTS] + [(FOREHATCH[0] + 1, FOREHATCH[1] - 1, FOREHATCH[2] - 1)]:
+        deck = deck.cut(box(x0 + w, x1 - w, w - h, h - w, 62, 160))
+    solidRoof = roof(xA, xF, HOUSE[2], 0, 62)
+    winches = [winch(x, y, z, r, below) for (x, y, r), z in zip(WINCHES, WINCHZ)]
+    winches += [winch(x, y, z, r, solidRoof) for (x, y, r), z in zip(ROOFWINCHES, ROOFWINCHZ)]
+    winches.append(capstan(CAPSTANZ, below))
+
     top = Part.Face(Part.makePolygon([vec((x, -100, z)) for x, z in COAMTOP + [(401, 140), (105, 140), COAMTOP[0]]])).extrude(vec((0, 200, 0)))
     coam = [coaming(f, below, top) for f in (1, -1)]
     # the transverse coaming ends at the longitudinal ones
@@ -130,13 +212,19 @@ def addDeck():
 
     for name, shape, color in (('Deck', deck, (0.80, 0.65, 0.42)), ('DeckHouse', house, (0.93, 0.93, 0.90)),
                                ('Hatches', Part.makeCompound(hatches + [lid]), (0.55, 0.35, 0.2)),
-                               ('CockpitWell', well, (0.80, 0.65, 0.42)), ('Coaming', coam, (0.55, 0.35, 0.2))):
+                               ('CockpitWell', well, (0.80, 0.65, 0.42)), ('Coaming', coam, (0.55, 0.35, 0.2)),
+                               ('Skylights', Part.makeCompound(frames[:-1]), (0.55, 0.35, 0.2)),
+                               ('ForeHatch', frames[-1], (0.55, 0.35, 0.2)),
+                               ('Glass', Part.makeCompound(glass), (0.55, 0.75, 0.85)),
+                               ('Winches', Part.makeCompound(winches), (0.75, 0.65, 0.40))):
         if not shape.isValid() or (name != 'Deck' and not shape.Solids):
             print('WARNING: %s is not valid' % name)
         obj = doc.addObject('Part::Feature', name)
         obj.Shape = shape
         if App.GuiUp:
             obj.ViewObject.ShapeColor = color
+            if name == 'Glass':
+                obj.ViewObject.Transparency = 50
         print('%s with %d faces created' % (name, len(shape.Faces)))
     doc.recompute()
     if App.GuiUp:
@@ -175,6 +263,24 @@ def deckGrid(g):
     return res + ((1 - f)**2)[:, None, None]*d, edge
 
 
+def deckZ(edge, x, y):
+    # height of the deck, edge: upper edge of the skin
+    f = np.clip((x - edge[0, 0])/(edge[6, 0] - edge[0, 0]), 0, 1)
+    return line('zu', x, Z_REF) + f*camber(np.interp(x, edge[:, 0], edge[:, 1]), y)
+
+
+def heights(edge):
+    # height of the deck or the roof at the positions of the fittings, for the macro
+    def mid(x0, x1):
+      z0, z1 = deckZ(edge, np.array([x0, x1]), 0.0)
+      return round(float(deckZ(edge, 0.5*(x0 + x1), 0.0)), 3), round(float((z1 - z0)/(x1 - x0)), 5)
+    xA, xF, b, zA, zF, crown = DIMS['HOUSE']
+    return dict(SKYDECK=[mid(*k[:2]) for k in DIMS['SKYLIGHTS']], HATCHDECK=mid(*DIMS['FOREHATCH'][:2]),
+                WINCHZ=[round(float(deckZ(edge, x, y)), 3) for x, y, _ in DIMS['WINCHES']],
+                ROOFWINCHZ=[round(zA + (zF - zA)*(x - xA)/(xF - xA) - crown*(y/b)**2, 3) for x, y, _ in DIMS['ROOFWINCHES']],
+                CAPSTANZ=round(float(deckZ(edge, DIMS['CAPSTAN'][0], 0.0)), 3))
+
+
 def deckSurfaces(skin):
     g = skin.grids()
     deck, edge = deckGrid(g)
@@ -185,16 +291,15 @@ def deckSurfaces(skin):
     dS = make_interp_spline(u, deck, k=3).derivative()(u[n])
     dS[-1] = make_interp_spline(u, side[:, 0], k=3).derivative()(u[n])
     # surface over the whole breadth with a slightly lower position, it cuts off the walls
-    xs, ys = np.linspace(85, 690, 45), np.linspace(-95, 95, 9)
-    half = np.interp(xs, edge[:, 0], edge[:, 1])
-    f = np.clip((xs - edge[0, 0])/(edge[6, 0] - edge[0, 0]), 0, 1)
-    z = line('zu', xs, Z_REF)[:, None] + f[:, None]*camber(half[:, None], ys[None]) - 0.3
-    mid = np.stack([np.repeat(xs[:, None], 9, 1), np.repeat(ys[None], 45, 0), z], axis=2)
+    xs, ys = np.linspace(85, 1200, 80), np.linspace(-140, 140, 9)
+    x, y = np.meshgrid(xs, ys, indexing='ij')
+    mid = np.stack([x, y, deckZ(edge, x, y) - 0.3], axis=2)
     return {'deckA': splSurf(deck[:n+1], u[:n+1], v, None, dS), 'deckF': splSurf(deck[n:], u[n:], v, dS),
-            'deckMid': splSurf(mid, params(mid, 0), params(mid, 1))}
+            'deckMid': splSurf(mid, params(mid, 0), params(mid, 1))}, edge
 
 
 def deckCode(skin, surfText):
     # the part of the macro that creates the deck
-    dims = ''.join(f'{k} = {v!r}\n' for k, v in DIMS.items())
-    return DECK.replace('@SURFS@', surfText(deckSurfaces(skin))).replace('@DIMS@', dims)
+    surfs, edge = deckSurfaces(skin)
+    dims = ''.join(f'{k} = {v!r}\n' for k, v in dict(DIMS, **heights(edge)).items())
+    return DECK.replace('@SURFS@', surfText(surfs)).replace('@DIMS@', dims)
