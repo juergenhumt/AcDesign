@@ -57,7 +57,8 @@ def transom(cName, n=8):
     return elems
 
 
-if __name__ == "__main__":
+def mkMacro(suffix='', code=None):
+    # writes the macro with contours and frames and the additional code code()
     fName = HERE + '/' + 'StormyWeather'
 
     if not os.path.exists(os.path.join(HERE, REF)):
@@ -73,13 +74,20 @@ if __name__ == "__main__":
     for grp, name, elems in geom:
       print(f'{grp:9s} {name:10s} {len(elems):3d} elements')
 
-    macName = fName + '.FCMacro'
+    macName = fName + suffix + '.FCMacro'
     wrtMacro(geom, macName, os.path.basename(fName) + '.csv')
     # the header names the script that wrote the macro, one unit is MM_UNIT mm
     with open(macName, encoding='utf-8') as inpF:
       txt = inpF.read().replace('AcFreeCad.py', os.path.basename(sys.argv[0]))
     if txt.count('SCALE  = 1.0 ') != 1:
       raise RuntimeError('SCALE not found in the macro')
+    txt = txt.replace('SCALE  = 1.0 ', f'SCALE  = {MM_UNIT:.1f} ')
+    if code:
+      txt += code()
     with open(macName, 'w', encoding='utf-8') as outF:
-      outF.write(txt.replace('SCALE  = 1.0 ', f'SCALE  = {MM_UNIT:.1f} '))
+      outF.write(txt)
     print('macro to ' + macName)
+
+
+if __name__ == "__main__":
+    mkMacro()

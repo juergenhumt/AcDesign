@@ -11,6 +11,7 @@ MPLBACKEND=Agg python3 ar76/Ar76Surf.py          # Arado Ar 76: Ar76_surf.FCMacr
 MPLBACKEND=Agg python3 ar76/Ar76Complete.py      # Arado Ar 76: Ar76_complete.FCMacro, the complete aircraft
 MPLBACKEND=Agg python3 ar76/Ar76WingFabric.py    # the same with ribs, spars and sagging fabric: Ar76_complete_fabric.FCMacro
 MPLBACKEND=Agg python3 stormyweather/StormyFreeCad.py    # yawl Stormy Weather: StormyWeather.FCMacro, contours and frames
+MPLBACKEND=Agg python3 stormyweather/StormySurf.py       # Stormy Weather: StormyWeather_surf.FCMacro, the same with the skin of the hull
 ```
 
 Needs numpy, scipy and matplotlib. The macros are written to the folder of the airplane, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm (Ar 76: 6 mm, Stormy Weather: 12 mm, i.e. the real size), change `SCALE` at the top of the macro for another size.
@@ -22,7 +23,7 @@ Each airplane has its own folder with its input files, scripts, macros and drawi
 - `corben`: Corben Super Ace
 - `leo_c301`: autogiro LeO C.301
 - `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors, the skin, the tail surfaces, the wing with its struts, the landing gear, propeller, windscreen and the cockpit
-- `stormyweather`: yawl Stormy Weather, contours and the frames at the 13 stations of the lines drawing. `StormyCntr.py` plots them and the body plan. The stern is at x = 0. Circles (`fc`) and tangent arcs (`tc`) alternate in the frames, the curvature changes its direction at arcs like `tcrrl` and `tclrr`
+- `stormyweather`: yawl Stormy Weather, contours and the frames at the 13 stations of the lines drawing. `StormyCntr.py` plots them and the body plan. The stern is at x = 0. Circles (`fc`) and tangent arcs (`tc`) alternate in the frames, the curvature changes its direction at arcs like `tcrrl` and `tclrr`. The deck line goes through the upper ends of the frames, in the side view of the drawing it is up to 2.7 units (32 mm) lower at frames 4 to 6. `StormySkin.py` calculates the skin of the hull with the transom and the rudder, `StormySurf.py` writes the macro with them. The deck is open
 
 The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplanes. For a new one create a folder, put the input file there and enter both in the `__main__` block of `AcFrmCntr.py` and `AcFreeCad.py`.
 
