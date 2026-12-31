@@ -59,7 +59,7 @@ ROW_Y, YC = 409.0, 600          # top view: row of the center line and its ordin
 ROWS_SIDE, ROWS_TOP = (810, 1650), (0, 785)     # parts of the scan that are used
 K = (X_BOW - X_STERN)/LENGTH    # pixels per unit, the same in both drawings
 # enlarged frames: turned upside down, tilt, column and row of the center line at the waterline
-TILT_BODY, X_BODY, Z_BODY = 0.45, 387.9, 466.2
+TILT_BODY, X_BODY, Z_BODY = 0.5, 387.3, 467.0
 MID = 7                         # frames 1 to MID are aft of the middle
 
 
@@ -94,7 +94,8 @@ def pltBody(frames, fOut):
                                                      fillcolor=255)
       # turned by 180 degrees
       ax.imshow(np.array(img)[::-1, ::-1], cmap='gray', vmin=-300, vmax=255,
-                extent=[(X_BODY - img.width)/K, X_BODY/K, -Z_BODY/K, (img.height - Z_BODY)/K])
+                extent=[(X_BODY + 0.5 - img.width)/K, (X_BODY + 0.5)/K, (-Z_BODY - 0.5)/K,
+                        (img.height - Z_BODY - 0.5)/K])
     for nFrm, cName in frames:
       cSegs = AcCntr.cntData[cName]
       x = cSegs[0]['vEv'][0]

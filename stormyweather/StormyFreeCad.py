@@ -3,6 +3,7 @@
 """
 Writes StormyWeather.FCMacro: contours and frames of the yawl Stormy Weather in
 mm of the real boat, x from the stern to the bow, z= 0 is the waterline.
+Frame 1 is the edge of the transom: its points are moved to contour zt.
 
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
@@ -29,11 +30,31 @@ import io
 import os
 import sys
 
+import numpy as np
+
 # the shared modules are in the directory above
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from AcCntr import AcCntr
 from AcFreeCad import getGeom, wrtMacro
-from StormyCntr import HERE, MM_UNIT, REF, Z_REF, mkRef
+from StormyCntr import HERE, MM_UNIT, REF, Z_REF, mkRef, segPnts
+
+
+def transom(cName, n=8):
+    # elements of frame 1, without the deck. Every arc is split into n arcs, whose points
+    # are moved in x to the side view of the transom (contour zt)
+    side = np.vstack([segPnts(cS) for cS in AcCntr.cntData['zt'][1:]])[::-1]     # from the lower end upwards
+    cSegs = AcCntr.cntData[cName]
+    x, zTop = cSegs[0]['vEv'][0], cSegs[2]['vSv'][1]
+    zLow = cSegs[-1]['vEv'][1]
+    elems = []
+    for cS in cSegs[2:]:
+      pnts = segPnts(cS, 2*n+1)
+      # in the frame plan the upper end is a little higher than in the side view
+      f = np.clip((pnts[:, 1] - zLow)/(zTop - zLow), 0, 1)
+      xT = np.interp(side[0, 1] + f*(side[-1, 1] - side[0, 1]), side[:, 1], side[:, 0])
+      p = [(float(a), float(b - x), float(c)) for a, (b, c) in zip(xT, pnts)]
+      elems += [p[k:k+3] for k in range(0, 2*n, 2)]
+    return elems
 
 
 if __name__ == "__main__":
@@ -44,6 +65,7 @@ if __name__ == "__main__":
     AcCntr.bgImg = REF
     with contextlib.redirect_stdout(io.StringIO()):
       geom = getGeom(fName)
+    geom = [(grp, name, [None] + transom(name) if name.startswith('f1_') else elems) for grp, name, elems in geom]
     # height above the waterline, the top view lies in the plane of the waterline.
     # The first line of the frames is the deck, it is left out
     geom = [(grp, name, [[(x, y, z - (0 if 'TopView'==grp else Z_REF)) for x, y, z in e]
