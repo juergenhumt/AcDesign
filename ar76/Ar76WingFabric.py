@@ -246,7 +246,7 @@ class WingParts(Wing):
       u = np.linspace(0, a[-1], n)
       d1, d2 = crv(u, 1), crv(u, 2)
       k = (d1[:, 0]*d2[:, 1] - d1[:, 1]*d2[:, 0])/np.hypot(*d1.T)**3*(-1 if upper else 1)
-      # the profile was traced from the plan: without its small waves. Where it is hollow nothing sags
+      # the profile is interpolated from a table with two decimals: without its small waves. Where it is hollow nothing sags
       m = 41
       k = np.convolve(np.pad(k, m//2, 'edge'), np.ones(m)/m, 'valid')
       k = np.clip(k, 0, None)
