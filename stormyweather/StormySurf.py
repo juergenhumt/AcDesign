@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 Writes the FreeCAD macro StormyWeather_surf.FCMacro: contours and frames of
-StormyFreeCad plus the skin of the hull with the transom and the rudder (StormySkin).
-The deck is open.
+StormyFreeCad plus the skin of the hull with the transom and the rudder (StormySkin)
+and the deck with the cockpit and the deck house (StormyDeck).
 
 AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
@@ -27,6 +27,7 @@ AcDesign allows to generate an aircraft fuselage or a boat hull in FreeCAD
 
 from StormyFreeCad import mkMacro        # also adds the directory of the shared modules
 from StormySkin import Skin
+from StormyDeck import deckCode
 
 SURF = '''
 
@@ -98,16 +99,21 @@ addSkin()
 '''
 
 
-def skinCode():
-    # the part of the macro that creates the skin
-    skin = Skin()
+def surfText(surfs):
+    # B-spline surfaces as entries of the table SURFS
     num = lambda a, f: '[' + ', '.join(f % c for c in a) + ']'
     txt = ''
-    for name, (poles, knots, mults, deg) in dict(skin.surfaces(), **skin.rudderSurf()).items():
+    for name, (poles, knots, mults, deg) in surfs.items():
       txt += f'  {name!r}: ([\n' + ''.join('    [' + ', '.join('(%.9g, %.9g, %.9g)' % tuple(p) for p in row) + '],\n' for row in poles)
       txt += '    ], [' + ', '.join(num(k, '%.12g') for k in knots) + '], [' + ', '.join(num(m, '%d') for m in mults) + f'], {deg}),\n'
-    return SURF.replace('@SURFS@', txt)
+    return txt
+
+
+def surfCode():
+    # the part of the macro that creates the skin and the deck
+    skin = Skin()
+    return SURF.replace('@SURFS@', surfText(dict(skin.surfaces(), **skin.rudderSurf()))) + deckCode(skin, surfText)
 
 
 if __name__ == "__main__":
-    mkMacro('_surf', skinCode)
+    mkMacro('_surf', surfCode)
