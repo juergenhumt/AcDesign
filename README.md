@@ -10,9 +10,10 @@ MPLBACKEND=Agg python3 ar76/Ar76FreeCad.py       # Arado Ar 76: Ar76.FCMacro, co
 MPLBACKEND=Agg python3 ar76/Ar76Surf.py          # Arado Ar 76: Ar76_surf.FCMacro, the same with the skin and the tail surfaces
 MPLBACKEND=Agg python3 ar76/Ar76Complete.py      # Arado Ar 76: Ar76_complete.FCMacro, the complete aircraft
 MPLBACKEND=Agg python3 ar76/Ar76WingFabric.py    # the same with ribs, spars and sagging fabric: Ar76_complete_fabric.FCMacro
+MPLBACKEND=Agg python3 stormyweather/StormyFreeCad.py    # yawl Stormy Weather: StormyWeather.FCMacro, contours and frames
 ```
 
-Needs numpy, scipy and matplotlib. The macros are written to the folder of the airplane, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm (Ar 76: 6 mm, i.e. the size of the real aircraft), change `SCALE` at the top of the macro for another size.
+Needs numpy, scipy and matplotlib. The macros are written to the folder of the airplane, run them in FreeCAD (tested with 0.20.2). One unit of the drawing (pixel) becomes 1 mm (Ar 76: 6 mm, Stormy Weather: 12 mm, i.e. the real size), change `SCALE` at the top of the macro for another size.
 
 `AcFrmCntr.py` (Corben), `corben/CorbenCntr.py` (Corben, complete fuselage), `leo_c301/LeoCntr.py` (LeO) and `ar76/Ar76Cntr.py` (Ar 76) plot the contours and frames to `*_cntr_plot.png` in the folder of the airplane.
 
@@ -21,6 +22,7 @@ Each airplane has its own folder with its input files, scripts, macros and drawi
 - `corben`: Corben Super Ace
 - `leo_c301`: autogiro LeO C.301
 - `ar76`: Arado Ar 76, contours, the frames at the 10 formers of the plan and the cockpit opening with its folding doors, the skin, the tail surfaces, the wing with its struts, the landing gear, propeller, windscreen and the cockpit
+- `stormyweather`: yawl Stormy Weather, contours and the frames at the 13 stations of the lines drawing. `StormyCntr.py` plots them and the body plan. The stern is at x = 0. Circles (`fc`) and tangent arcs (`tc`) alternate in the frames, the curvature changes its direction at arcs like `tcrrl` and `tclrr`
 
 The modules in the main folder (`Ac*.py`, `utilPY.py`) are used for all airplanes. For a new one create a folder, put the input file there and enter both in the `__main__` block of `AcFrmCntr.py` and `AcFreeCad.py`.
 
@@ -80,6 +82,7 @@ The drawings are not part of this repository, because their copyright is not cla
 - `Corben_Super_Ace.jpg` (1626 x 1126 pixels): drawing of the Corben Super Ace by Bud Atkinson from *American Modeler*, June 1967, available at [outerzone.co.uk](https://outerzone.co.uk/plan_details.asp?ID=849)
 - `Corben_Super_Ace.pdf` (one page with a scan of 4242 x 3028 pixels): the same drawing for `CorbenCntr.py`, which makes `CorbenSuperAce_ref.png` from it. This needs Pillow and `pdfimages` (poppler-utils)
 - `Ar-76_FSI-A4_oz7204_95p13percentSC.pdf` (one page with a scan of 6716 x 3939 pixels): plan of the Arado Ar 76 by Flying Scale Inc., 1991. `Ar76Cntr.py` makes `Ar76_ref.png` from it. This also needs Pillow and `pdfimages`
+- `lines_StormyWeather.jpg` (3336 x 1662 pixels) and `ln_frames_StormyWeather_mk1.jpg` (771 x 800 pixels, keel up): lines drawing of Stormy Weather and its enlarged frames. `StormyCntr.py` makes `StormyWeather_ref.png` from the first one, this needs Pillow
 
 If a downloaded drawing has another size or format, use graphics software to generate a picture with the file name and the size given above. The contours only lie on the drawing if its scale and position in the picture are right as well, so crop and scale it until they match in the plot.
 

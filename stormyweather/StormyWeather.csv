@@ -1,0 +1,44 @@
+# Yawl Stormy Weather, contours and frames traced from lines_StormyWeather.jpg and ln_frames_StormyWeather_mk1.jpg (StormyCntr.py)
+# 1 unit = 12 mm of the real boat (length over all 16.42 m = 1368.3 units), x= 0 is the stern, the bow is on the right like in the drawing.
+# Ordinates: the waterline of the side view is at 230, the center line of the top view at 600
+# zu: sheer line
+# zl: transom, counter, trailing edge of the rudder, keel and stem
+# zr: rudder stock, zt: edge of the transom seen from the side, zw: waterline
+# y: edge of the deck in the top view with the transom, yc: its center line
+dfCntr;zu;0.00,325.64,-10.4030,dmy; 0.0, 0.0, 489.974, 0.0, 6.8695, l,cr; 0.0, 0.0, 4289.048, 0.0, 3.0697, l,cr; 0.0, 0.0, 8547.932, 0.0, 5.4000, l,cr; 0.0, 0.0, 13224.898, 0.0, 1.1994, l,cr;
+dfCntr;zl;0.00,325.64,-37.7853,dmy; 0.0, 0.0, 840.675, 0.0, 4.0354, l,cr; 0.0, 0.0, 0.001, -19.3876,d,ln; 0.0, 0.0, 848.076, 0.0, 2.2788, l,cr; 0.0, 0.0, 1417.872, 0.0, 6.1074, r,cr; 0.0, 0.0, 79.183, 0.0, 36.8113, r,cr; 0.0, 0.0, 799.359, 0.0, 3.6553, r,cr; 0.0, 0.0, 238.591, 0.0, 28.8858, l,cr; 0.0, 0.0, 133.110, 0.0, 22.3015, l,cr; 0.0, 0.0, 353.085, 0.0, 16.6633, l,cr; 0.0, 0.0, 978.641, 0.0, 13.8626, l,cr; 0.0, 0.0, 8409.502, 0.0, 2.6379, r,cr; 0.0, 0.0, 747.709, 0.0, 9.0791, l,cr; 0.0, 0.0, 297.000, 0.0, 32.0684, l,cr; 0.0, 0.0, 363.379, 0.0, 6.0196, l,cr;
+dfCntr;zr;249.30,227.23,-44.8765,dmy; 0.0, 0.0, 44290.490, 0.0, 0.3458, r,cr;
+dfCntr;zt;21.65,321.30,-27.0885,dmy; 0.0, 0.0, 49.773, 0.0, 40.3038, r,cr; 0.0, 0.0, 28.443, 0.0, 12.2616, l,cr;
+dfCntr;zw;0.00,230.00,0.000,dmy; 0.0, 0.0, 1368.300, 0.0000,d,ln;
+dfCntr;y;0.00,600.00,78.6501,dmy; 0.0, 0.0, 862.032, 0.0, 2.1603, l,cr; 0.0, 0.0, 29.362, 0.0, 63.1472, r,cr; 0.0, 0.0, 910.070, 0.0, 2.0388, r,cr; 0.0, 0.0, 2639.960, 0.0, 6.3438, r,cr; 0.0, 0.0, 1744.438, 0.0, 5.3467, r,cr; 0.0, 0.0, 3235.418, 0.0, 3.4549, r,cr; 0.0, 0.0, 1509.107, 0.0, 25.0642, r,cr; 0.0, 0.0, 164.175, 0.0, 11.7352, r,cr;
+dfCntr;yc;0.00,600.00,0.000,dmy; 0.0, 0.0, 1368.300, 0.0000,d,ln;
+# Frames: the 13 stations of the drawing from the stern to the bow, 4 ft apart from frame 3 on. The box h, b is the size at the station, b/2 is the edge of the deck
+# The first line (ls) is the deck. Below it circles (fc) and tangent arcs (tc) alternate. The three letters behind tc are the directions of the circle before
+# it, of the arc and of the circle behind it: where they differ the curvature changes, e.g. from the bilge (r) to the hollow above the keel (l)
+No; Y, Z, (X1..n); h, b; scf; r, 0; Y, Z, type, scaling of r; ...; -1
+# frame 1: at the lower edge of the transom
+1; 0, 0, 48.1; 29.036, 125.988; 1.0; 0, 0; 62.994, 29.036, ls, n; 2998.831, 0; -1, 0, tcrrr, z; 27.692, 0; 34.003, 36.328, fc, z; 110.038, 0; 0.000, 0.000, tcrrr, z; -1
+# frame 2
+2; 0, 0, 117.5; 47.858, 160.558; 1.0; 0, 0; 80.279, 47.858, ls, n; 60.974, 0; -1, 0, tcrrr, z; 35.317, 0; 44.193, 48.173, fc, z; 138.146, 0; 0.000, 0.000, tcrrr, z; -1
+# frame 3: aft end of the waterline
+3; 0, 0, 219.2; 82.374, 210.255; 1.0; 0, 0; 105.128, 82.374, ls, n; 46.814, 0; -1, 0, tcrrr, z; 309.751, 0; -76.224, 299.932, fc, z; 10.572, 0; 0.000, 0.000, tcrrr, z; -1
+# frame 4: with the rudder
+4; 0, 0, 320.8; 217.721, 247.374; 1.0; 0, 0; 123.687, 217.721, ls, n; 2999.121, 0; -1, 0, tcrrr, z; 58.902, 0; 66.721, 196.986, fc, z; 428.398, 0; -1, 0, tcrrl, z; 49.541, 0; 54.528, 67.586, fc, z; 0, 0; 0.000, 0.000, ls, n; -1
+# frame 5: with the rudder stock
+5; 0, 0, 422.5; 277.326, 274.622; 1.0; 0, 0; 137.311, 277.326, ls, n; 202.230, 0; -1, 0, tcrrr, z; 59.557, 0; 81.565, 242.838, fc, z; 615.026, 0; -1, 0, tcrrl, z; 75.363, 0; 85.436, 85.126, fc, z; 733.422, 0; -1, 0, tcllr, z; 8.101, 0; -3.838, 7.423, fc, z; 10.863, 0; 0.000, 0.000, tcrrr, z; -1
+# frame 6
+6; 0, 0, 524.1; 280.059, 296.495; 1.0; 0, 0; 148.247, 280.059, ls, n; 2999.821, 0; -1, 0, tcrrr, z; 65.687, 0; 86.862, 237.798, fc, z; 1070.016, 0; -1, 0, tcrrl, z; 65.445, 0; 83.065, 77.023, fc, z; 681.376, 0; -1, 0, tcllr, z; 13.357, 0; -0.358, 13.156, fc, z; 10.614, 0; 0.000, 0.000, tcrrr, z; -1
+# frame 7
+7; 0, 0, 625.8; 266.939, 304.253; 1.0; 0, 0; 152.127, 266.939, ls, n; 169.571, 0; -1, 0, tcrrr, z; 82.936, 0; 76.074, 227.660, fc, z; 494.417, 0; -1, 0, tcrrl, z; 68.025, 0; 89.447, 54.443, fc, z; 377.964, 0; -1, 0, tcllr, z; 25.489, 0; -7.009, 21.966, fc, z; 17.081, 0; 0.000, 0.000, tcrrr, z; -1
+# frame 8
+8; 0, 0, 727; 244.643, 308.195; 1.0; 0, 0; 154.097, 244.643, ls, n; 412.618, 0; -1, 0, tcrrr, z; 98.444, 0; 58.489, 207.353, fc, z; 984.882, 0; -1, 0, tcrrl, z; 77.326, 0; 96.188, 20.276, fc, z; 19.348, 0; 0.000, 0.000, tclrr, z; -1
+# frame 9
+9; 0, 0, 828.6; 218.101, 298.473; 1.0; 0, 0; 149.236, 218.101, ls, n; 2998.652, 0; -1, 0, tcrrr, z; 116.561, 0; 32.620, 186.761, fc, z; 1089.464, 0; -1, 0, tcrrl, z; 96.361, 0; 103.191, -22.468, fc, z; 15.547, 0; 0.000, 0.000, tclrr, z; -1
+# frame 10
+10; 0, 0, 930.3; 192.262, 275.411; 1.0; 0, 0; 137.705, 192.262, ls, n; 224.987, 0; -1, 0, tcrrr, z; 129.007, 0; 5.877, 166.853, fc, z; 607.167, 0; -1, 0, tcrrl, z; 155.990, 0; 129.443, -95.417, fc, z; 8.821, 0; 0.000, 0.000, tclrr, z; -1
+# frame 11
+11; 0, 0, 1031.9; 172.247, 237.971; 1.0; 0, 0; 118.986, 172.247, ls, n; 295.200, 0; -1, 0, tcrrr, z; 146.098, 0; -32.210, 156.825, fc, z; 228.652, 0; -1, 0, tcrrl, z; 400.000, 0; 261.994, -305.707, fc, z; 24.117, 0; 0.000, 0.000, tclrr, z; -1
+# frame 12
+12; 0, 0, 1133.6; 150.745, 187.649; 1.0; 0, 0; 93.825, 150.745, ls, n; 338.145, 0; -1, 0, tcrrr, z; 198.005, 0; -108.995, 161.808, fc, z; 94.637, 0; 0.000, 0.000, tcrrr, z; -1
+# frame 13
+13; 0, 0, 1235.2; 120.719, 119.749; 1.0; 0, 0; 59.874, 120.719, ls, n; 411.361, 0; -1, 0, tcrrr, z; 243.206, 0; -185.955, 152.999, fc, z; 25.184, 0; 0.000, 0.000, tcrrr, z; -1
