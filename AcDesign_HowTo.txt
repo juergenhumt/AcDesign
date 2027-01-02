@@ -1,0 +1,177 @@
+AcDesign: how to generate new FCMacro files after an edit
+=========================================================
+
+The idea
+--------
+
+    input file (.csv)  +  Python scripts (.py)  --->  macro (.FCMacro)  --->  FreeCAD model (.FCStd)
+    you edit these                                    generated               you save this
+
+Never edit the geometry in a .FCMacro file: the next run of the script
+overwrites it. Edit the .csv file or the .py file, then run the script again.
+
+Exception: corben/CorbenSuperAce.FCMacro is written by hand. No script
+generates it, edit it directly.
+
+
+Step by step, with the Tayleur of Liverpool as example
+------------------------------------------------------
+
+1. Open a terminal and go to the AcDesign folder:
+
+       cd /path/to/AcDesign
+
+   (replace /path/to by the place where you cloned or unpacked AcDesign)
+
+2. Edit the input and save it:
+
+   - shape of contours and frames:   Taylleur_of_Liverpool/Taylleur_of_Liverpool.csv
+   - decks and bulkheads:            Taylleur_of_Liverpool/TaylleurDeck.py
+                                     (e.g. CAMBER, the camber of the decks)
+   - keel and rudder thickness:      Taylleur_of_Liverpool/TaylleurSkin.py
+
+   The format of the .csv files is explained in README.md, "Input files".
+
+3. Optional, after a change to the .csv: plot the contours and frames and
+   look at the pictures *_cntr_plot.png and *_body_plot.png:
+
+       MPLBACKEND=Agg python3 Taylleur_of_Liverpool/TaylleurCntr.py
+
+4. Generate the macros. There are two, each has its own script:
+
+       MPLBACKEND=Agg python3 Taylleur_of_Liverpool/TaylleurFreeCad.py
+       MPLBACKEND=Agg python3 Taylleur_of_Liverpool/TaylleurSurf.py
+
+   The first one writes Taylleur_of_Liverpool.FCMacro (contours and frames),
+   the second one Taylleur_of_Liverpool_skin.FCMacro (the same with skin,
+   keel, rudder, decks and bulkheads). After a change to the .csv run both,
+   after a change to the decks, keel or rudder the second one is enough.
+
+5. Check the last line of the output. It must read
+
+       macro to .../Taylleur_of_Liverpool_skin.FCMacro
+
+   If there is an error message instead, see "If something goes wrong".
+
+6. Run the macro in FreeCAD:
+   - menu Macro > Macros...
+   - set the macro location to the folder of the model
+     (.../AcDesign/Taylleur_of_Liverpool)
+   - select the .FCMacro file and click Execute
+
+   The macro always creates a new document. A model that is already open or
+   saved does not change. Close the old one first, so that you do not mix
+   them up.
+
+7. Save the new document with File > Save As... as .FCStd file.
+
+
+Which script for which model
+----------------------------
+
+Run all commands in the AcDesign folder and put MPLBACKEND=Agg python3 in
+front, e.g.  MPLBACKEND=Agg python3 ar76/Ar76Surf.py
+
+Corben Super Ace                 input: corben/Corben_zy90.csv
+  AcFreeCad.py                   corben/Corben_zy90.FCMacro
+  AcFrmCntr.py                   plot only
+
+LeO C.301                        input: leo_c301/LeO_C301_01.csv
+  leo_c301/LeoFreeCad.py         LeO_C301_01.FCMacro        contours, frames, battens
+  leo_c301/LeoSurf.py            LeO_C301_01_surf.FCMacro   the same with the skin
+  leo_c301/LeoCntr.py            plot only
+
+Arado Ar 76                      input: ar76/Ar76.csv
+  ar76/Ar76FreeCad.py            Ar76.FCMacro               contours, frames, cockpit opening
+  ar76/Ar76Surf.py               Ar76_surf.FCMacro          with skin and tail
+  ar76/Ar76Complete.py           Ar76_complete.FCMacro      complete aircraft
+  ar76/Ar76WingFabric.py         Ar76_complete_fabric.FCMacro   with ribs and sagging fabric
+  ar76/Ar76Cntr.py               plot only
+  The last two macros need the FreeCADwing project in the folder next to AcDesign.
+
+Stormy Weather                   input: stormyweather/StormyWeather.csv
+  stormyweather/StormyFreeCad.py StormyWeather.FCMacro      contours and frames
+  stormyweather/StormySurf.py    StormyWeather_surf.FCMacro with skin, deck, deck house, masts
+  stormyweather/StormyCntr.py    plot only
+
+Tayleur of Liverpool             input: Taylleur_of_Liverpool/Taylleur_of_Liverpool.csv
+  .../TaylleurFreeCad.py         Taylleur_of_Liverpool.FCMacro        contours and frames
+  .../TaylleurSurf.py            Taylleur_of_Liverpool_skin.FCMacro   with skin, decks, bulkheads
+  .../TaylleurCntr.py            plot only
+
+Each macro is independent: a script renews only its own macro. After a change
+to a .csv run all scripts of that model whose macros you use.
+
+If you change a shared module in the main folder (AcCntr.py, AcFrame16.py,
+AcFrmCntr.py, AcFreeCad.py, AcGlobal.py, utilPY.py), all models are affected.
+
+LeO only: if the numbers of the frames change, adapt COCKPIT_FRAMES in
+leo_c301/LeoSurf.py. If you add or remove segments of zu, adapt CUTS as well.
+
+
+Settings that may be changed in the macro
+-----------------------------------------
+
+For a quick try you may change these lines at the top of a macro:
+
+    SCALE           mm per unit of the drawing
+    MIRROR          True = both sides, False = one side only
+    FABRIC_SAG, ELEVATOR_ANGLE, RUDDER_ANGLE, AILERON_ANGLE   (Ar 76, where present)
+
+They are lost as well when the script is run again.
+
+
+If something goes wrong
+-----------------------
+
+"ValueError: segment 3 would have to turn right" (or left)
+    The points of a frame no longer fit to the direction of an arc, often
+    because a contour was moved and the frame was not. In a contour each
+    segment starts at the end of the one before it, so a small change at its
+    beginning moves everything behind it. Undo the edit or make it smaller,
+    or adapt the frame.
+
+Any other error message
+    Mostly a typing error in the .csv: a missing ; or , or a blank line
+    between the frames (reading stops there).
+
+An error while reading the .csv leaves the old macro unchanged. So if FreeCAD
+still shows the old shape, check step 5 first.
+
+"No module named numpy" (or scipy, matplotlib)
+    The package is not installed for this python3.
+
+"PermissionError"
+    The file belongs to root, because a script was run as root before. Repair:
+        sudo chown -R $USER: .
+
+To see what you have changed, and to go back to the last commit:
+
+    git diff Taylleur_of_Liverpool/Taylleur_of_Liverpool.csv
+    git checkout -- Taylleur_of_Liverpool/Taylleur_of_Liverpool.csv
+    (the second command discards your edit for good)
+
+
+Put the result on GitHub
+------------------------
+
+1. See what has changed:
+
+       git status
+
+2. Commit the input and the macros together, so that they match:
+
+       git add Taylleur_of_Liverpool/Taylleur_of_Liverpool.csv
+       git add Taylleur_of_Liverpool/*.FCMacro
+       git commit -m "Describe the change here"
+
+   If you edited .py files, add them too.
+
+3. Upload:
+
+       git push
+
+The two macros of the Tayleur are in the repository. The generated macros of
+the other models are not: .gitignore excludes *.FCMacro. To add one of them:
+
+       git add -f ar76/Ar76_surf.FCMacro
